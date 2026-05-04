@@ -530,6 +530,12 @@ export function registerKeymapCommands(program: Command): void {
     .action(installKeymapCommand);
 
   keymap
+    .command('preview <name>')
+    .description('Show visual preview of keymap layout')
+    .option('-l, --layer <number>', 'Layer to preview (0, 1, 2...)', '0')
+    .action(previewKeymapCommand);
+
+  keymap
     .command('flash')
     .description('Copy latest UF2 to keyboard in bootloader mode')
     .option('-k, --keyboard <name>', 'Keyboard name', 'crkbd')
@@ -625,6 +631,90 @@ async function flashKeymapCommand(options: { keyboard?: string }): Promise<void>
   } catch (error) {
     spinner.fail(chalk.red('Flash failed'));
     console.error(chalk.red((error as Error).message));
+  }
+}
+
+async function previewKeymapCommand(name: string, options: { layer?: string }): Promise<void> {
+  const layerIndex = parseInt(options.layer || '0', 10);
+
+  try {
+    const keymap = await profileManager.load(name);
+    const keyboardInfo = keymap.keyboard;
+
+    console.log(chalk.cyan.bold(`\n🎹 Keymap Preview: ${keymap.name}\n`));
+
+    if (keyboardInfo) {
+      console.log(chalk.gray(`  Keyboard: ${keyboardInfo.name} | Keys: ${keyboardInfo.keys} | Layout: ${keyboardInfo.layout}`));
+    }
+
+    if (layerIndex >= keymap.layers.length) {
+      console.log(chalk.red(`  Layer ${layerIndex} not found (max: ${keymap.layers.length - 1})`));
+      return;
+    }
+
+    const layer = keymap.layers[layerIndex];
+    console.log(chalk.yellow(`\n  Layer ${layerIndex}: ${layer.name}\n`));
+
+    const rows = layer.keys;
+
+    const keyWidth = 8;
+    const gap = 2;
+
+    console.log(chalk.gray('    ┌' + '─'.repeat(12) + '┬'.repeat(5) + '┐'.padStart(38) + '┌' + '─'.repeat(12) + '┬'.repeat(5) + '┐'));
+
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      let leftRow = '';
+      let rightRow = '';
+
+      if (r < 3) {
+        const left = row.slice(0, 6);
+        const right = row.slice(6, 12);
+
+        leftRow = left.map(k => {
+          const short = k.replace('KC_', '').substring(0, 6);
+          return short.padEnd(keyWidth);
+        }).join(' '.repeat(gap));
+
+        rightRow = right.map(k => {
+          const short = k.replace('KC_', '').substring(0, 6);
+          return short.padEnd(keyWidth);
+        }).join(' '.repeat(gap));
+      } else {
+        const thumbs = row;
+        const left = thumbs.slice(0, 3);
+        const right = thumbs.slice(3, 6);
+
+        leftRow = left.map(k => {
+          const short = k.replace('KC_', '').replace(/\(.*\)/, '').substring(0, 6);
+          return short.padEnd(keyWidth);
+        }).join(' '.repeat(gap));
+
+        rightRow = right.map(k => {
+          const short = k.replace('KC_', '').replace(/\(.*\)/, '').substring(0, 6);
+          return short.padEnd(keyWidth);
+        }).join(' '.repeat(gap));
+      }
+
+      const rowNum = (r + 1).toString().padStart(2);
+      console.log(`  ${chalk.gray(rowNum)} │ ${chalk.white(leftRow)} │ ${chalk.gray('').padStart(10)} │ ${chalk.white(rightRow)} │`);
+    }
+
+    console.log(chalk.gray('    └' + '─'.repeat(12) + '┴'.repeat(5) + '┘'.padStart(38) + '└' + '─'.repeat(12) + '┴'.repeat(5) + '┘'));
+
+    if (keymap.layers.length > 1) {
+      console.log(chalk.cyan('\n  Other layers:'));
+      keymap.layers.forEach((l, i) => {
+        if (i !== layerIndex) {
+          console.log(chalk.gray(`    ${i}: ${l.name} (${l.keys.flat().length} keys)`));
+        }
+      });
+    }
+
+    console.log(chalk.gray('\n  Use: keymap preview <name> --layer <n> to see other layers'));
+
+  } catch (error) {
+    console.log(chalk.red(`  Error: ${(error as Error).message}`));
   }
 }
 

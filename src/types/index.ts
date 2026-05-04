@@ -10,10 +10,17 @@ export interface Layer {
   keys: string[][];
 }
 
+export interface KeyboardInfo {
+  name: string;
+  keys: number;
+  layout: string;
+}
+
 export interface Keymap {
   name: string;
   description?: string;
   author?: string;
+  keyboard?: KeyboardInfo;
   layers: Layer[];
   config?: KeymapConfig;
 }
