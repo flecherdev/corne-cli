@@ -2,6 +2,11 @@
   "name": "gamer",
   "description": "Optimizado para gaming - WASD, macros, y cambio rápido de perfiles",
   "author": "corne-cli",
+  "keyboard": {
+    "name": "Corne",
+    "keys": 42,
+    "layout": "split_3x6_3"
+  },
   "layers": [
     {
       "name": "Gaming",

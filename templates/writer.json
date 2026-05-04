@@ -2,6 +2,11 @@
   "name": "writer",
   "description": "Optimizado para escritura - teclas de función, acentos rápidos, navegación",
   "author": "corne-cli",
+  "keyboard": {
+    "name": "Corne",
+    "keys": 42,
+    "layout": "split_3x6_3"
+  },
   "layers": [
     {
       "name": "Escritura",
