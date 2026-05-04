@@ -786,13 +786,13 @@ async function installKeymapCommand(name: string, options: { keyboard?: string; 
 
     if (isRp2040) {
       console.log(chalk.cyan('\n🔄 Auto-detecting UF2 volume...'));
-      const uf2File = path.basename(keymapPath).replace('keymap.c', isRp2040 ? '_rp2040.uf2' : '.uf2');
+      const altUf2 = path.join(qmkHome, `crkbd_rev1_${name}_promicro_rp2040.uf2`);
+      const uf2File = path.basename(keymapPath).replace('keymap.c', isRp2040 ? '_promicro_rp2040.uf2' : '.uf2');
       const uf2Path = path.join(qmkHome, uf2File);
-      const altUf2 = path.join(qmkHome, `crkbd_rev1_${name}${isRp2040 ? '_promicro_rp2040' : ''}.uf2`);
 
-      let finalUf2 = uf2Path;
-      try { await fs.access(uf2Path); }
-      catch { finalUf2 = altUf2; }
+      let finalUf2 = altUf2;
+      try { await fs.access(altUf2); }
+      catch { finalUf2 = uf2Path; }
 
       const volumes = ['/Volumes/RPI-RP2', '/Volumes/RPI-RP2 (1)', '/Volumes/UF2', '/Volumes/dpi-rp2'];
       let mountedVolume: string | null = null;

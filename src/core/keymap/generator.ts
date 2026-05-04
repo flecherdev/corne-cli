@@ -66,6 +66,17 @@ export class KeymapGenerator {
       ['KC_MINS', 'KC_MINS'],
       ['KC_EQL', 'KC_EQL'],
       ['KC_GRV', 'KC_GRV'],
+      ['KC_TILD', 'KC_TILD'],
+      ['KC_EXLM', 'KC_EXLM'],
+      ['KC_AT', 'KC_AT'],
+      ['KC_HASH', 'KC_HASH'],
+      ['KC_DLR', 'KC_DLR'],
+      ['KC_PERC', 'KC_PERC'],
+      ['KC_CIRC', 'KC_CIRC'],
+      ['KC_AMPR', 'KC_AMPR'],
+      ['KC_ASTR', 'KC_ASTR'],
+      ['KC_LPRN', 'KC_LPRN'],
+      ['KC_RPRN', 'KC_RPRN'],
       ['KC_SCLN', 'KC_SCLN'],
       ['KC_QUOT', 'KC_QUOT'],
       ['KC_COMM', 'KC_COMM'],
@@ -139,6 +150,9 @@ export class KeymapGenerator {
       ['KC_MPRV', 'KC_MPRV'],
       ['KC_MNXT', 'KC_MNXT'],
       ['KC_MPLY', 'KC_MPLY'],
+      ['KC_PSCR', 'KC_PSCR'],
+      ['KC_SLCK', 'KC_SLCK'],
+      ['KC_PAUS', 'KC_PAUS'],
       ['TG', 'TG'],
       ['TO', 'TO'],
       ['MO', 'MO'],
@@ -171,6 +185,8 @@ export class KeymapGenerator {
     lines.push('#include QMK_KEYBOARD_H');
     lines.push('');
 
+    const layoutMacro = keymap.config?.layoutMacro || 'LAYOUT_split_3x6_3';
+
     if (isCrkbd) {
       lines.push('const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {');
       const layerCount = keymap.layers.length;
@@ -179,7 +195,7 @@ export class KeymapGenerator {
         if (includeComments) {
           lines.push(`    // Layer ${i}: ${layer.name}`);
         }
-        lines.push(`    [${i}] = ${this.encodeLayerCrkbd(layer)},`);
+        lines.push(`    [${i}] = ${this.encodeLayerCrkbd(layer, layoutMacro)},`);
       }
       lines.push('};');
     } else {
@@ -215,7 +231,7 @@ export class KeymapGenerator {
     return lines.join('\n');
   }
 
-  private encodeLayerCrkbd(layer: Layer): string {
+  private encodeLayerCrkbd(layer: Layer, layoutMacro: string = 'LAYOUT_split_3x6_3'): string {
     const keys = layer.keys;
     const rows: string[] = [];
 
@@ -238,10 +254,7 @@ export class KeymapGenerator {
       thumbRight.push('KC_TRNS', 'KC_TRNS', 'KC_TRNS');
     }
 
-    while (thumbLeft.length < 3) thumbLeft.unshift('KC_TRNS');
-    while (thumbRight.length < 3) thumbRight.push('KC_TRNS');
-
-    return `LAYOUT_split_3x6_3(
+    return `${layoutMacro}(
     //,-----------------------------------------------------.                    ,-----------------------------------------------------.
         ${rows[0]}  ,                         ${rows[1]},
     //|--------+--------+--------+--------+--------+--------|                    |--------+--------+--------+--------+--------+--------|

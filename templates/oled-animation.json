@@ -1,0 +1,18 @@
+{
+  "name": "custom-gif",
+  "description": "Configuración de imagen OLED custom",
+  "oled": {
+    "enabled": true,
+    "width": 128,
+    "height": 32,
+    "leftDisplay": {
+      "type": "status",
+      "content": "layer"
+    },
+    "rightDisplay": {
+      "type": "animation",
+      "source": "moco-jump.gif",
+      "frameDelay": 400
+    }
+  }
+}

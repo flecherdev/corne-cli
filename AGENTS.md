@@ -74,11 +74,16 @@ Cached with 1s TTL in `src/core/bootloader/detector.ts`.
 
 ## Test Hardware
 
-- **Keyboard**: Corne (crkbd) - 42 keys, split 3x6_3
+- **Keyboard**: Corne (crkbd) - 42 keys, split 3x6_3 layout
 - **MCU**: RP2040 (RP2040 Zero compatible)
 - **Key conversion**: MUST use `CONVERT_TO=promicro_rp2040` (NOT `rp2040_ce`)
 - **Bootloader volume**: RPI-RP2 (appears when in bootloader mode)
 - **Layout macro**: `LAYOUT_split_3x6_3`
+- **OLED**: Yes, 128x32 display on both sides
+- **Current Profile**: `miclayout` (QWERTY base, Numbers/Symbols on MO(1), Functions on MO(2))
+- **Layout Keys**:
+  - Left: Tab, QWERT | ASDFG | ZXCVB + LGui MO(1) Space
+  - Right: YUIOP Del | HJKL; ' | N M,./ Esc + Ent MO(2) RAlt
 
 ## Troubleshooting
 
@@ -86,3 +91,11 @@ If keyboard flashes but USB is not detected:
 - Check `CONVERT_TO` value - use `promicro_rp2040` not `rp2040_ce`
 - Verify bootloader is working (RPI-RP2 volume appears in Finder)
 - Run `corne-cli device:info` to check USB detection
+
+## Keymap Generation
+
+To generate a new keymap:
+1. Edit `profiles/miclayout.json` with the desired layout
+2. Run: `node dist/cli.js keymap install miclayout --no-flash`
+3. Compile: `qmk compile -kb crkbd -km miclayout -e CONVERT_TO=promicro_rp2040`
+4. Flash: Copy .uf2 to RPI-RP2 volume

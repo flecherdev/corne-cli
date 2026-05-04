@@ -31,6 +31,7 @@ export interface KeymapConfig {
   tappingTerm?: number;
   rgbConfig?: RGBConfig;
   oledConfig?: OLEDConfig;
+  layoutMacro?: string;  // e.g., LAYOUT_split_3x6_3, LAYOUT_ortholinear_4x12, etc.
 }
 
 export interface OLEDConfig {
@@ -39,16 +40,24 @@ export interface OLEDConfig {
   rightDisplay: OLEDDisplayConfig;
   rotation?: 0 | 90 | 180 | 270;
   timeout?: number;
-  width?: number;  // OLED width in pixels (default: 128)
-  height?: number; // OLED height in pixels (default: 32)
+  width?: number;
+  height?: number;
 }
 
 export interface OLEDDisplayConfig {
-  type: 'logo' | 'status' | 'keylog' | 'custom' | 'image' | 'none';
+  type: 'logo' | 'status' | 'keylog' | 'custom' | 'image' | 'animation' | 'none';
   content?: string;
   text?: string[];
   logo?: string;
   image?: string;
+  animation?: AnimationConfig;
+}
+
+export interface AnimationConfig {
+  source: string;       // Path to GIF/image file
+  frameDelay?: number; // ms between frames (default: 400)
+  loop?: boolean;      // Loop animation (default: true)
+  frames?: number;     // Number of frames to extract
 }
 
 export interface RGBConfig {
