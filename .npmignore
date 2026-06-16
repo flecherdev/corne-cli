@@ -17,9 +17,8 @@ Thumbs.db
 jest.config.js
 tsconfig.json
 
-# Documentation (keep only README)
+# Documentation
 docs/
-examples/
 GETTING_STARTED.md
 BOOTLOADER_DETECTION.md
 CHANGELOG.md
@@ -27,6 +26,9 @@ FEATURES.md
 ROADMAP.md
 USER_GUIDE.md
 PROJECT_INITIALIZED.md
+
+# Agent skills
+.agents/
 
 # Build artifacts
 coverage/

@@ -1,4 +1,4 @@
-import type { Keymap, Layer } from '../../types';
+import type { Keymap, Layer, OLEDDisplayConfig } from '../../types';
 
 export interface KeymapGeneratorOptions {
   keyboard: string;
@@ -339,23 +339,155 @@ export class KeymapGenerator {
     return count;
   }
 
-  private *generateOledConfig(keymap: Keymap): Generator<string, void, unknown> {
-    const oled = keymap.config?.oledConfig;
-    if (!oled?.enabled) return;
+  private generateOledConfig(keymap: Keymap): string[] {
+    const cfg = keymap.config?.oledConfig;
+    if (!cfg?.enabled) return [];
 
-    yield '';
-    yield '// OLED configuration';
-    yield '#ifdef OLED_ENABLE';
-    yield '';
+    const lines: string[] = [];
+    const left = cfg.leftDisplay;
+    const right = cfg.rightDisplay;
 
-    if (oled.leftDisplay.type) {
-      yield `// Left display: ${oled.leftDisplay.type}`;
+    lines.push('');
+    lines.push('#ifdef OLED_ENABLE');
+    lines.push('');
+
+    const needsKeylog = left.type === 'keylog' || right.type === 'keylog';
+    const needsStatus = left.type === 'status' || right.type === 'status';
+
+    // Key logger state + process_record_user
+    if (needsKeylog) {
+      lines.push('static char last_key_str[24] = {0};');
+      lines.push('');
+      lines.push('bool process_record_user(uint16_t keycode, keyrecord_t *record) {');
+      lines.push('    if (record->event.pressed) {');
+      lines.push('        snprintf(last_key_str, sizeof(last_key_str), "%s", get_keycode_string(keycode));');
+      lines.push('    }');
+      lines.push('    return true;');
+      lines.push('}');
+      lines.push('');
     }
-    if (oled.rightDisplay.type) {
-      yield `// Right display: ${oled.rightDisplay.type}`;
+
+    // Layer render
+    if (needsKeylog || needsStatus) {
+      lines.push('static void render_layer(void) {');
+      lines.push('    oled_set_cursor(0, 0);');
+      lines.push('    switch (get_highest_layer(layer_state)) {');
+      keymap.layers.forEach((l, i) => {
+        lines.push(`        case ${i}: oled_write_P(PSTR("${l.name}"), false); break;`);
+      });
+      lines.push('        default: oled_write_P(PSTR("Undef"), false); break;');
+      lines.push('    }');
+      lines.push('}');
+      lines.push('');
     }
 
-    yield '#endif';
+    // Key logger render
+    if (needsKeylog) {
+      lines.push('static void render_keylog(void) {');
+      lines.push('    oled_set_cursor(0, 1);');
+      lines.push('    oled_write_P(PSTR("Last: "), false);');
+      lines.push('    oled_write(last_key_str, false);');
+      lines.push('}');
+      lines.push('');
+    }
+
+    // Mod state render (Caps Lock)
+    if (needsKeylog || needsStatus) {
+      lines.push('static void render_mod_state(void) {');
+      lines.push('    oled_set_cursor(0, 2);');
+      lines.push('    led_t led_state = host_keyboard_led_state();');
+      lines.push('    oled_write_P(PSTR("Caps: "), false);');
+      lines.push('    oled_write_P(led_state.caps_lock ? PSTR("ON") : PSTR("OFF"), false);');
+      lines.push('}');
+      lines.push('');
+    }
+
+    // WPM render
+    if (needsStatus) {
+      lines.push('#ifdef WPM_ENABLE');
+      lines.push('static void render_wpm(void) {');
+      lines.push('    oled_set_cursor(0, 3);');
+      lines.push('    char wpm_str[8];');
+      lines.push('    snprintf(wpm_str, sizeof(wpm_str), "WPM: %d", get_current_wpm());');
+      lines.push('    oled_write(wpm_str, false);');
+      lines.push('}');
+      lines.push('#endif // WPM_ENABLE');
+      lines.push('');
+    }
+
+    // Custom text render
+    for (const display of [left, right]) {
+      if (display.type === 'custom' && display.text && display.text.length > 0) {
+        lines.push('static void render_custom(void) {');
+        display.text.forEach((t, i) => {
+          lines.push(`    oled_set_cursor(0, ${i});`);
+          lines.push(`    oled_write_P(PSTR("${t}"), false);`);
+        });
+        lines.push('}');
+        lines.push('');
+        break;
+      }
+    }
+
+    // Logo render
+    if (left.type === 'logo' || right.type === 'logo') {
+      lines.push('static void render_logo(void) {');
+      lines.push('    oled_write_P(PSTR("Corne\\nKeyboard"), false);');
+      lines.push('}');
+      lines.push('');
+    }
+
+    // Main oled_task_user
+    lines.push('bool oled_task_user(void) {');
+
+    const hasLeft = left.type !== 'none';
+    const hasRight = right.type !== 'none';
+
+    if (hasLeft && hasRight) {
+      lines.push('    if (is_keyboard_master()) {');
+      this.addOledCalls(left, lines, '        ');
+      lines.push('    } else {');
+      this.addOledCalls(right, lines, '        ');
+      lines.push('    }');
+    } else if (hasLeft) {
+      this.addOledCalls(left, lines, '    ');
+    } else if (hasRight) {
+      this.addOledCalls(right, lines, '    ');
+    }
+
+    lines.push('    return false;');
+    lines.push('}');
+    lines.push('');
+
+    lines.push('#endif // OLED_ENABLE');
+    return lines;
+  }
+
+  private addOledCalls(display: OLEDDisplayConfig, lines: string[], indent: string): void {
+    switch (display.type) {
+      case 'keylog':
+        lines.push(`${indent}render_layer();`);
+        lines.push(`${indent}render_keylog();`);
+        lines.push(`${indent}render_mod_state();`);
+        break;
+      case 'status':
+        lines.push(`${indent}render_layer();`);
+        lines.push(`${indent}render_mod_state();`);
+        lines.push(`${indent}#ifdef WPM_ENABLE`);
+        lines.push(`${indent}render_wpm();`);
+        lines.push(`${indent}#endif`);
+        break;
+      case 'custom':
+        lines.push(`${indent}render_custom();`);
+        break;
+      case 'logo':
+        lines.push(`${indent}render_logo();`);
+        break;
+      case 'animation':
+      case 'image':
+        lines.push(`${indent}// ${display.type} display - add your content here`);
+        break;
+    }
   }
 }
 

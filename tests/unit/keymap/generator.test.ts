@@ -1,5 +1,5 @@
 import { KeymapGenerator, getDefaultLayoutMacro } from '../../../src/core/keymap/generator';
-import type { Keymap, Layer } from '../../../src/types';
+import type { Keymap } from '../../../src/types';
 
 describe('KeymapGenerator', () => {
   let generator: KeymapGenerator;
@@ -101,6 +101,149 @@ describe('KeymapGenerator', () => {
 
     it('should return LAYOUT for lily58', () => {
       expect(getDefaultLayoutMacro('lily58')).toBe('LAYOUT');
+    });
+  });
+
+  describe('OLED code generation', () => {
+    it('should generate oled_task_user when OLED is enabled', () => {
+      const keymap: Keymap = {
+        name: 'test-oled',
+        layers: [{ name: 'Base', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] }],
+        config: {
+          oledConfig: { enabled: true, leftDisplay: { type: 'keylog' }, rightDisplay: { type: 'logo' }, rotation: 0, timeout: 30 },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('#ifdef OLED_ENABLE');
+      expect(result).toContain('bool oled_task_user(void)');
+      expect(result).toContain('#endif // OLED_ENABLE');
+    });
+
+    it('should NOT generate OLED code when oledConfig is not set', () => {
+      const keymap: Keymap = {
+        name: 'test-no-oled',
+        layers: [{ name: 'Base', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] }],
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).not.toContain('#ifdef OLED_ENABLE');
+      expect(result).not.toContain('oled_task_user');
+    });
+
+    it('should NOT generate OLED code when OLED is disabled', () => {
+      const keymap: Keymap = {
+        name: 'test-oled-disabled',
+        layers: [{ name: 'Base', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] }],
+        config: {
+          oledConfig: { enabled: false, leftDisplay: { type: 'none' }, rightDisplay: { type: 'none' } },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).not.toContain('#ifdef OLED_ENABLE');
+    });
+
+    it('should generate process_record_user for keylog type', () => {
+      const keymap: Keymap = {
+        name: 'test-keylog',
+        layers: [{ name: 'Base', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] }],
+        config: {
+          oledConfig: { enabled: true, leftDisplay: { type: 'keylog' }, rightDisplay: { type: 'logo' }, rotation: 0, timeout: 30 },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('process_record_user');
+      expect(result).toContain('get_keycode_string(keycode)');
+      expect(result).toContain('render_keylog');
+      expect(result).toContain('last_key_str');
+    });
+
+    it('should generate layer names in render_layer switch', () => {
+      const keymap: Keymap = {
+        name: 'test-layers',
+        layers: [
+          { name: 'QWERTY', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] },
+          { name: 'Lower', keys: [['KC_1', 'KC_2', 'KC_3', 'KC_4', 'KC_5', 'KC_6', 'KC_7', 'KC_8', 'KC_9', 'KC_0', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] },
+        ],
+        config: {
+          oledConfig: { enabled: true, leftDisplay: { type: 'keylog' }, rightDisplay: { type: 'none' }, rotation: 0 },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('case 0: oled_write_P(PSTR("QWERTY"), false); break;');
+      expect(result).toContain('case 1: oled_write_P(PSTR("Lower"), false); break;');
+    });
+
+    it('should generate master/slave split for different left/right types', () => {
+      const keymap: Keymap = {
+        name: 'test-split',
+        layers: [{ name: 'Base', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] }],
+        config: {
+          oledConfig: { enabled: true, leftDisplay: { type: 'keylog' }, rightDisplay: { type: 'logo' }, rotation: 0, timeout: 30 },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('if (is_keyboard_master())');
+      expect(result).toContain('render_logo');
+    });
+
+    it('should generate custom text display', () => {
+      const keymap: Keymap = {
+        name: 'test-custom',
+        layers: [{ name: 'Base', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] }],
+        config: {
+          oledConfig: { enabled: true, leftDisplay: { type: 'custom', text: ['Hello', 'World'] }, rightDisplay: { type: 'none' }, rotation: 0 },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('render_custom');
+      expect(result).toContain('oled_write_P(PSTR("Hello"), false)');
+      expect(result).toContain('oled_write_P(PSTR("World"), false)');
+    });
+
+    it('should generate Caps Lock mod state', () => {
+      const keymap: Keymap = {
+        name: 'test-modstate',
+        layers: [{ name: 'Base', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] }],
+        config: {
+          oledConfig: { enabled: true, leftDisplay: { type: 'keylog' }, rightDisplay: { type: 'none' }, rotation: 0 },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('render_mod_state');
+      expect(result).toContain('host_keyboard_led_state()');
+      expect(result).toContain('caps_lock');
+    });
+
+    it('should generate WPM display for status type', () => {
+      const keymap: Keymap = {
+        name: 'test-wpm',
+        layers: [{ name: 'Base', keys: [['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'], ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'], ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'], ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']] }],
+        config: {
+          oledConfig: { enabled: true, leftDisplay: { type: 'status' }, rightDisplay: { type: 'none' }, rotation: 0 },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('#ifdef WPM_ENABLE');
+      expect(result).toContain('render_wpm');
+      expect(result).toContain('get_current_wpm()');
+      expect(result).toContain('#endif // WPM_ENABLE');
     });
   });
 

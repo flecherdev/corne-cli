@@ -73,15 +73,6 @@ export class KeymapConverter {
     return cCode;
   }
 
-  async loadTemplate(templateName: string, templatesDir: string = './templates'): Promise<Keymap> {
-    const templatePath = path.join(templatesDir, `${templateName}.json`);
-    const data = await fs.readFile(templatePath, 'utf-8');
-    return JSON.parse(data);
-  }
-
-  listTemplates(templatesDir: string = './templates'): string[] {
-    return [];
-  }
 }
 
 export const keymapConverter = new KeymapConverter();

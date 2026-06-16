@@ -21,17 +21,20 @@ npm run format        # Prettier write
 
 ```
 src/
-├── cli.ts            # Main entry, command registration
+├── cli.ts            # Entry point, command registration
 ├── commands/         # Command implementations
-│   ├── flash.ts      # Firmware flashing
-│   ├── keymap.ts    # Keymap CRUD
-│   ├── oled.ts      # OLED animation
-│   ├── device.ts    # Device detection
-│   └── ...
+│   ├── keymap.ts    # Keymap CRUD + install + flash
+│   ├── oled.ts      # OLED animation generation
+│   ├── device.ts    # USB device detection
+│   ├── setup.ts     # Setup wizard
+│   ├── templates.ts # Template apply/list
+│   └── macos.ts     # macOS QMK setup
 ├── core/
 │   ├── bootloader/  # HID detection, flashing logic
-│   └── keymap/      # KeymapGenerator, ProfileManager, Converter
+│   └── keymap/      # Generator, Manager, Validator, Converter
 └── types/           # TypeScript interfaces
+tests/
+└── unit/            # 38 tests (generator, validator, etc.)
 ```
 
 ## Key Patterns
@@ -136,5 +139,5 @@ corne keymap install miclayout --via
 ```
 
 The CLI will prompt to enable VIA if not set in config and `--yes` is not passed. When enabled, generates:
-- `rules.mk`: `VIA_ENABLE = yes`, `LTO_ENABLE = yes`
+- `rules.mk`: `VIA_ENABLE = yes`, `LTO_ENABLE = yes`, `VIA_INSECURE = yes`
 - `keymap.c`: `#include "via.h"`

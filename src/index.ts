@@ -1,7 +1,9 @@
-// Main entry point - exports for programmatic use
-
-export * from './types';
-
-// TODO: Enable core module exports when fully implemented
-// export * from './core/bootloader';
-// export * from './core/keymap';
+export type {
+  KeyCode, Layer, Keymap, KeymapConfig, KeyboardInfo,
+  OLEDConfig, OLEDDisplayConfig, AnimationConfig,
+  RGBConfig, ViaConfig, ConverterType,
+  CompileOptions, CompileResult, FlashOptions, FlashResult,
+  BootloaderInfo, BootloaderType, AppConfig,
+  ValidationResult, DetectedBootloader,
+} from './types';
+export * from './core/keymap';
