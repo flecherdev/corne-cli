@@ -1,4 +1,4 @@
-import { KeymapGenerator } from '../../../src/core/keymap/generator';
+import { KeymapGenerator, getDefaultLayoutMacro } from '../../../src/core/keymap/generator';
 import type { Keymap, Layer } from '../../../src/types';
 
 describe('KeymapGenerator', () => {
@@ -75,6 +75,77 @@ describe('KeymapGenerator', () => {
       const result = generator.generate(keymap, { keyboard: 'crkbd' });
 
       expect(result).toContain('const uint16_t PROGMEM keymaps');
+    });
+  });
+
+  describe('getDefaultLayoutMacro', () => {
+    it('should return LAYOUT_split_3x6_3 for crkbd', () => {
+      expect(getDefaultLayoutMacro('crkbd')).toBe('LAYOUT_split_3x6_3');
+    });
+
+    it('should return LAYOUT_split_3x6_3 for corne', () => {
+      expect(getDefaultLayoutMacro('corne')).toBe('LAYOUT_split_3x6_3');
+    });
+
+    it('should strip revision suffix', () => {
+      expect(getDefaultLayoutMacro('crkbd/rev1')).toBe('LAYOUT_split_3x6_3');
+    });
+
+    it('should return LAYOUT for unknown keyboards', () => {
+      expect(getDefaultLayoutMacro('unknown')).toBe('LAYOUT');
+    });
+
+    it('should be case insensitive', () => {
+      expect(getDefaultLayoutMacro('CRKBD')).toBe('LAYOUT_split_3x6_3');
+    });
+
+    it('should return LAYOUT for lily58', () => {
+      expect(getDefaultLayoutMacro('lily58')).toBe('LAYOUT');
+    });
+  });
+
+  describe('VIA support', () => {
+    it('should include via.h when via is enabled', () => {
+      const keymap: Keymap = {
+        name: 'test-via',
+        layers: [
+          {
+            name: 'Base',
+            keys: [
+              ['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+              ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+              ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+              ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI'],
+            ],
+          },
+        ],
+        config: {
+          via: { enabled: true },
+        },
+      };
+
+      const result = new KeymapGenerator().generate(keymap, { keyboard: 'crkbd' });
+      expect(result).toContain('#include "via.h"');
+    });
+
+    it('should NOT include via.h when via is disabled', () => {
+      const keymap: Keymap = {
+        name: 'test-no-via',
+        layers: [
+          {
+            name: 'Base',
+            keys: [
+              ['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+              ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+              ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+              ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI'],
+            ],
+          },
+        ],
+      };
+
+      const result = new KeymapGenerator().generate(keymap, { keyboard: 'crkbd' });
+      expect(result).not.toContain('#include "via.h"');
     });
   });
 

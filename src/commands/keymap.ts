@@ -8,8 +8,8 @@ import fs from 'fs/promises';
 import fsp from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
-import { ProfileManager, KeymapValidator, keymapGenerator } from '../core/keymap';
-import type { Keymap, OLEDConfig } from '../types';
+import { ProfileManager, KeymapValidator, keymapGenerator, getDefaultLayoutMacro } from '../core/keymap';
+import type { Keymap, OLEDConfig, ConverterType } from '../types';
 
 const profileManager = new ProfileManager();
 const validator = new KeymapValidator();
@@ -525,7 +525,8 @@ export function registerKeymapCommands(program: Command): void {
     .option('-k, --keyboard <name>', 'Keyboard name (crkbd, lily58, etc.)', 'crkbd')
     .option('--no-flash', 'Only compile, do not flash')
     .option('-y, --yes', 'Auto-confirm all prompts')
-    .option('--rp2040', 'Compile for RP2040 microcontroller (auto-detects UF2 volume)')
+    .option('--rp2040', '[DEPRECATED: use --converter] Compile for RP2040 (auto-detects converter)')
+    .option('-c, --converter <name>', 'QMK converter (rp2040_ce, promicro_rp2040). Auto-detects when --rp2040 is set')
     .option('--via', 'Enable VIA support for dynamic keymap configuration')
     .action(installKeymapCommand);
 
@@ -547,20 +548,11 @@ async function flashKeymapCommand(options: { keyboard?: string }): Promise<void>
   const spinner = ora('Searching for UF2 file...').start();
 
   console.log(chalk.cyan('\n🔍 Diagnostics:'));
+  let bootVolume: string | null = await detectUf2Volume();
 
-  const uf2Volumes = ['/Volumes/RPI-RP2', '/Volumes/RPI-RP2 (1)', '/Volumes/UF2', '/Volumes/dpi-rp2'];
-  let bootVolume: string | null = null;
-
-  for (const vol of uf2Volumes) {
-    try {
-      await fs.access(vol);
-      bootVolume = vol;
-      console.log(chalk.green(`  ✓ Bootloader volume detected: ${vol}`));
-      break;
-    } catch {}
-  }
-
-  if (!bootVolume) {
+  if (bootVolume) {
+    console.log(chalk.green(`  ✓ Bootloader volume detected: ${bootVolume}`));
+  } else {
     console.log(chalk.yellow('  ⚠ No bootloader volume found'));
   }
 
@@ -571,21 +563,13 @@ async function flashKeymapCommand(options: { keyboard?: string }): Promise<void>
       return;
     }
 
-    const qmkFiles = await fs.readdir(qmkHome);
-    const uf2Files = qmkFiles.filter(f => f.endsWith('.uf2')).map(f => path.join(qmkHome, f));
-
-    if (uf2Files.length === 0) {
+    const uf2Path = await findUf2File(qmkHome, '', keyboard);
+    if (!uf2Path) {
       spinner.fail(chalk.red('No UF2 file found. Compile a keymap first.'));
       return;
     }
 
-    const latest = uf2Files.sort((a: string, b: string) => {
-      const statA = fsp.statSync(a);
-      const statB = fsp.statSync(b);
-      return statB.mtime.getTime() - statA.mtime.getTime();
-    })[0];
-
-    spinner.succeed(chalk.green(`Found: ${path.basename(latest)}`));
+    spinner.succeed(chalk.green(`Found: ${path.basename(uf2Path)}`));
 
     if (!bootVolume) {
       console.log(chalk.yellow('\n⚠ Keyboard not in bootloader mode.'));
@@ -594,17 +578,7 @@ async function flashKeymapCommand(options: { keyboard?: string }): Promise<void>
       console.log(chalk.gray('    2. Hold BOOT button (or closest to USB)'));
       console.log(chalk.gray('    3. Connect USB while holding BOOT'));
       console.log(chalk.gray('    4. Wait for RPI-RP2 volume to appear'));
-      console.log(chalk.cyan('\nPress Enter when keyboard is in bootloader mode...'));
-      await inquirer.prompt([{ type: 'input', name: 'wait', message: '' }]);
-
-      for (const vol of uf2Volumes) {
-        try {
-          await fs.access(vol);
-          bootVolume = vol;
-          console.log(chalk.green(`  ✓ Bootloader volume detected: ${vol}`));
-          break;
-        } catch {}
-      }
+      bootVolume = await detectUf2Volume();
     }
 
     if (!bootVolume) {
@@ -617,8 +591,8 @@ async function flashKeymapCommand(options: { keyboard?: string }): Promise<void>
       return;
     }
 
-    await fs.copyFile(latest, path.join(bootVolume, path.basename(latest)));
-    spinner.succeed(chalk.green(`✓ Flashed: ${path.basename(latest)}`));
+    await fs.copyFile(uf2Path, path.join(bootVolume, path.basename(uf2Path)));
+    spinner.succeed(chalk.green(`✓ Flashed: ${path.basename(uf2Path)}`));
     console.log(chalk.cyan('\n🔄 Waiting for keyboard to reconnect...'));
 
     await new Promise(resolve => setTimeout(resolve, 3000));
@@ -718,12 +692,54 @@ async function previewKeymapCommand(name: string, options: { layer?: string }): 
   }
 }
 
-async function installKeymapCommand(name: string, options: { keyboard?: string; flash?: boolean; yes?: boolean; rp2040?: boolean; via?: boolean }): Promise<void> {
+const KNOWN_CONVERTERS: ConverterType[] = ['promicro_rp2040', 'rp2040_ce'];
+
+function resolveConverters(rp2040Flag?: boolean, converterArg?: string): ConverterType[] {
+  if (converterArg) return [converterArg as ConverterType];
+  if (rp2040Flag) return KNOWN_CONVERTERS;
+  return [];
+}
+
+async function resolveViaConfig(keymap: Keymap, flagOverridden: boolean, autoYes?: boolean): Promise<boolean> {
+  if (flagOverridden) return true;
+  if (keymap.config?.via?.enabled === true) return true;
+  if (keymap.config?.via?.enabled === false) return false;
+  if (autoYes) return false;
+
+  const { enableVia } = await inquirer.prompt([{
+    type: 'confirm',
+    name: 'enableVia',
+    message: chalk.cyan('Enable VIA support? (caniusevia.com - edit keys without reflashing)'),
+    default: false,
+  }]);
+
+  return enableVia;
+}
+
+async function findUf2File(qmkHome: string, keymapName: string, keyboard: string): Promise<string | null> {
+  const files = await fs.readdir(qmkHome);
+  const uf2Files = files
+    .filter(f => f.endsWith('.uf2') && f.includes(keymapName))
+    .map(f => path.join(qmkHome, f));
+
+  if (uf2Files.length === 0) return null;
+
+  return uf2Files.sort((a, b) => fsp.statSync(b).mtime.getTime() - fsp.statSync(a).mtime.getTime())[0];
+}
+
+async function installKeymapCommand(name: string, options: {
+  keyboard?: string;
+  flash?: boolean;
+  yes?: boolean;
+  rp2040?: boolean;
+  converter?: string;
+  via?: boolean;
+}): Promise<void> {
   const spinner = ora('Loading keymap...').start();
   const keyboard = options.keyboard || 'crkbd';
   const doFlash = options.flash !== false;
-  const isRp2040 = options.rp2040 === true;
   const isVia = options.via === true;
+  const converters = resolveConverters(options.rp2040, options.converter);
 
   try {
     const exists = await profileManager.exists(name);
@@ -733,7 +749,10 @@ async function installKeymapCommand(name: string, options: { keyboard?: string; 
     }
 
     const keymap = await profileManager.load(name);
+    const layoutMacro = keymap.config?.layoutMacro || getDefaultLayoutMacro(keyboard);
     spinner.succeed(chalk.green(`Loaded keymap "${name}"`));
+
+    console.log(chalk.gray(`  Layout: ${layoutMacro}`));
 
     const qmkHome = await findQmkHome();
     if (!qmkHome) {
@@ -752,18 +771,28 @@ async function installKeymapCommand(name: string, options: { keyboard?: string; 
 
     console.log(chalk.green(`✓ Keymap copied to ${keymapPath}`));
 
-    if (isVia) {
+    const viaEnabled = await resolveViaConfig(keymap, isVia, options.yes);
+    if (viaEnabled) {
+      const rulesMk = [
+        'VIA_ENABLE = yes',
+        'LTO_ENABLE = yes',
+        'VIA_INSECURE = yes',
+        '',
+      ].join('\n');
       const rulesPath = path.join(keymapDir, 'rules.mk');
-      await fs.writeFile(rulesPath, 'VIA_ENABLE = yes\n');
-      console.log(chalk.green(`✓ VIA enabled: ${rulesPath}`));
+      await fs.writeFile(rulesPath, rulesMk);
+
+      console.log(chalk.green(`✓ VIA enabled (caniusevia.com): rules.mk`));
+    }
+
+    const compileCmd = ['qmk', 'compile', '-kb', keyboard, '-km', name];
+    if (converters.length > 0) {
+      compileCmd.push('-e', `CONVERT_TO=${converters[0]}`);
     }
 
     if (!doFlash) {
-      const compileCmd = isRp2040
-        ? `qmk compile -kb ${keyboard} -km ${name} -e CONVERT_TO=promicro_rp2040`
-        : `qmk compile -kb ${keyboard} -km ${name}`;
       console.log(chalk.gray('\nTo compile and flash, run:'));
-      console.log(chalk.cyan(compileCmd));
+      console.log(chalk.cyan(compileCmd.join(' ')));
       return;
     }
 
@@ -775,56 +804,47 @@ async function installKeymapCommand(name: string, options: { keyboard?: string; 
     }
 
     console.log(chalk.cyan('\n📦 Compiling firmware...'));
-    const compileArgs = ['compile', '-kb', keyboard, '-km', name];
-    if (isRp2040) {
-      compileArgs.push('-e', 'CONVERT_TO=promicro_rp2040');
-      console.log(chalk.gray('  (RP2040 mode)'));
+    if (converters.length > 0) {
+      console.log(chalk.gray(`  Converter: ${converters[0]}`));
     }
-    await runCommand('qmk', compileArgs);
-
+    if (viaEnabled) {
+      console.log(chalk.gray('  VIA: enabled'));
+    }
+    await runCommand('qmk', compileCmd.slice(1));
     console.log(chalk.green('✓ Compilation successful!'));
 
-    if (isRp2040) {
-      console.log(chalk.cyan('\n🔄 Auto-detecting UF2 volume...'));
-      const altUf2 = path.join(qmkHome, `crkbd_rev1_${name}_promicro_rp2040.uf2`);
-      const uf2File = path.basename(keymapPath).replace('keymap.c', isRp2040 ? '_promicro_rp2040.uf2' : '.uf2');
-      const uf2Path = path.join(qmkHome, uf2File);
+    if (converters.length > 0) {
+      console.log(chalk.cyan('\n🔍 Searching for UF2 firmware...'));
+      let uf2Path = await findUf2File(qmkHome, name, keyboard);
 
-      let finalUf2 = altUf2;
-      try { await fs.access(altUf2); }
-      catch { finalUf2 = uf2Path; }
-
-      const volumes = ['/Volumes/RPI-RP2', '/Volumes/RPI-RP2 (1)', '/Volumes/UF2', '/Volumes/dpi-rp2'];
-      let mountedVolume: string | null = null;
-
-      for (const vol of volumes) {
-        try { await fs.access(vol); mountedVolume = vol; break; }
-        catch {}
+      if (!uf2Path && converters.length > 1) {
+        console.log(chalk.yellow(`  No UF2 found with ${converters[0]}, trying ${converters[1]}...`));
+        const fallbackArgs = ['compile', '-kb', keyboard, '-km', name, '-e', `CONVERT_TO=${converters[1]}`];
+        await runCommand('qmk', fallbackArgs);
+        uf2Path = await findUf2File(qmkHome, name, keyboard);
       }
 
-      if (!mountedVolume) {
-        console.log(chalk.yellow('\n⚠ Put keyboard in bootloader mode and press Enter...'));
-        await inquirer.prompt([{ type: 'input', name: 'wait', message: 'Press Enter when ready...' }]);
-        for (const vol of volumes) {
-          try { await fs.access(vol); mountedVolume = vol; break; }
-          catch {}
-        }
-      }
-
-      if (!mountedVolume) {
-        console.log(chalk.red('\n✗ UF2 volume not found. Firmware compiled at:'));
-        console.log(chalk.cyan(`  ${finalUf2}`));
-        console.log(chalk.gray('\nCopy manually to keyboard bootloader volume.'));
+      if (!uf2Path) {
+        console.log(chalk.red('\n✗ UF2 firmware not found in QMK directory'));
+        console.log(chalk.gray('  Expected file matching: *' + name + '*.uf2'));
         return;
       }
 
-      await fs.copyFile(finalUf2, path.join(mountedVolume, path.basename(finalUf2)));
-      console.log(chalk.green(`\n✓ Flashed to keyboard!`));
+      const vol = await detectUf2Volume();
+      if (!vol) {
+        console.log(chalk.red('\n✗ Bootloader volume not found. Firmware compiled at:'));
+        console.log(chalk.cyan(`  ${uf2Path}`));
+        console.log(chalk.gray('\nCopy manually to keyboard bootloader volume (RPI-RP2).'));
+        return;
+      }
+
+      console.log(chalk.cyan(`  Volume: ${vol}`));
+      await fs.copyFile(uf2Path, path.join(vol, path.basename(uf2Path)));
+      console.log(chalk.green(`\n✓ Flashed: ${path.basename(uf2Path)}`));
       console.log(chalk.cyan('\n🔄 Keyboard will reconnect in 3 seconds...'));
       return;
     }
 
-    // Check if keyboard is in bootloader mode
     const { waitBootloader } = await inquirer.prompt([{
       type: 'confirm',
       name: 'waitBootloader',
@@ -842,6 +862,25 @@ async function installKeymapCommand(name: string, options: { keyboard?: string; 
     spinner.fail(chalk.red('Installation failed'));
     console.error(chalk.red((error as Error).message));
   }
+}
+
+async function detectUf2Volume(): Promise<string | null> {
+  const volumes = ['/Volumes/RPI-RP2', '/Volumes/RPI-RP2 (1)', '/Volumes/UF2', '/Volumes/dpi-rp2'];
+
+  for (const vol of volumes) {
+    try { await fs.access(vol); return vol; }
+    catch { /* continue */ }
+  }
+
+  console.log(chalk.yellow('\n⚠ Put keyboard in bootloader mode (double-tap RESET) and press Enter...'));
+  await inquirer.prompt([{ type: 'input', name: 'wait', message: 'Press Enter when ready...' }]);
+
+  for (const vol of volumes) {
+    try { await fs.access(vol); return vol; }
+    catch { /* continue */ }
+  }
+
+  return null;
 }
 
 async function findQmkHome(): Promise<string | null> {

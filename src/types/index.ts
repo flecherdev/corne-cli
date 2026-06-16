@@ -25,6 +25,11 @@ export interface Keymap {
   config?: KeymapConfig;
 }
 
+export interface ViaConfig {
+  enabled: boolean;
+  protocolVersion?: number;
+}
+
 export interface KeymapConfig {
   tapDanceTimeout?: number;
   permissiveHold?: boolean;
@@ -32,6 +37,7 @@ export interface KeymapConfig {
   rgbConfig?: RGBConfig;
   oledConfig?: OLEDConfig;
   layoutMacro?: string;  // e.g., LAYOUT_split_3x6_3, LAYOUT_ortholinear_4x12, etc.
+  via?: ViaConfig;
 }
 
 export interface OLEDConfig {
@@ -99,9 +105,12 @@ export interface FlashResult {
   error?: Error;
 }
 
+export type ConverterType = 'rp2040_ce' | 'promicro_rp2040' | (string & {});
+
 export interface CompileOptions {
   profile?: string;
   output?: string;
+  converter?: ConverterType;
 }
 
 export interface CompileResult {

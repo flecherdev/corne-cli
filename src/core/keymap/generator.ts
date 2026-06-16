@@ -7,6 +7,21 @@ export interface KeymapGeneratorOptions {
   via?: boolean;
 }
 
+export function getDefaultLayoutMacro(keyboard: string): string {
+  const name = keyboard.toLowerCase().replace(/\/rev\d+$/, '');
+  const layoutMap: Record<string, string> = {
+    'crkbd': 'LAYOUT_split_3x6_3',
+    'corne': 'LAYOUT_split_3x6_3',
+    'lily58': 'LAYOUT',
+    'kyria': 'LAYOUT',
+    'sofle': 'LAYOUT',
+    'helix': 'LAYOUT',
+    'iris': 'LAYOUT',
+    'ferris': 'LAYOUT',
+  };
+  return layoutMap[name] || 'LAYOUT';
+}
+
 export class KeymapGenerator {
   private keycodes: Map<string, string>;
 
@@ -183,9 +198,14 @@ export class KeymapGenerator {
     }
     lines.push('');
     lines.push('#include QMK_KEYBOARD_H');
+
+    if (keymap.config?.via?.enabled) {
+      lines.push('#include "via.h"');
+    }
+
     lines.push('');
 
-    const layoutMacro = keymap.config?.layoutMacro || 'LAYOUT_split_3x6_3';
+    const layoutMacro = keymap.config?.layoutMacro || getDefaultLayoutMacro(keyboard);
 
     if (isCrkbd) {
       lines.push('const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {');
