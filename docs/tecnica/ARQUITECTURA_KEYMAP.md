@@ -1,0 +1,93 @@
+# Arquitectura del pipeline de keymap
+
+Cómo un perfil JSON (`profiles/*.json` / `templates/*.json`) se convierte en `keymap.c` de QMK, y por qué está estructurado así.
+
+## Módulos (`src/core/keymap/`)
+
+- **`manager.ts`** (`ProfileManager`) — lee/escribe perfiles JSON en `profiles/`.
+- **`validator.ts`** (`KeymapValidator`) — valida forma del `Keymap` antes de generar. También expone `isValidKeycode()` como función standalone (no solo método privado) para que el editor interactivo la reuse sin duplicar la tabla de keycodes.
+- **`layout.ts`** — única fuente de verdad de la forma física del Corne (3 filas de 6+6 + thumb cluster 3+3, 42 posiciones en el mismo orden que `Layer.keys.flat()`). `renderLayerShape()` es el renderer que usan tanto `keymap preview` como el editor interactivo, para que nunca queden desincronizados. `getFlatKey`/`setFlatKey`/`rowColFromIndex` son la única forma sancionada de leer/escribir una tecla por posición plana (los rows tienen largos distintos: 12/12/12/6).
+- **`generator.ts`** (`KeymapGenerator`) — genera el C real.
+- **`converter.ts`** — orquesta validar → generar → escribir a archivo.
+
+## Macros y combos
+
+`Keymap.macros` / `Keymap.combos` (`src/types/index.ts`) alimentan tres métodos de `KeymapGenerator`:
+
+- `generateMacroEnum()` — un `enum custom_keycodes` con un valor por macro (`SAFE_RANGE`-based).
+- `generateProcessRecordUser()` — **una sola** función `process_record_user` que combina el `switch` de macros (`SEND_STRING` o `tap_code16` por cada keycode de la secuencia) con la captura de keylog para OLED. Antes de esto, `generateOledConfig()` definía su propio `process_record_user` — si algún día se agrega una tercera feature que necesite ese hook, tiene que sumarse acá, **nunca** crear una segunda definición de la función (no compila en C).
+- `generateCombos()` — `enum combos`, un array `PROGMEM` de keycodes por combo, y `key_combos[]` con `COMBO(...)`.
+
+`KeymapGenerator.getRequiredRulesMk(keymap)` devuelve las líneas de `rules.mk` que hacen falta más allá de lo que ya gestiona VIA (hoy: `COMBO_ENABLE = yes` si hay combos). `installKeymapCommand` (`src/commands/keymap.ts`) junta esas líneas con las de VIA en un solo `rules.mk`, en vez de pisarlo — antes solo VIA escribía ese archivo.
+
+## Keycodes con modificador: `LCTL(KC_X)`, `LSFT(LCTL(KC_X))`
+
+QMK soporta atajos tipo `LCTL(KC_S)` (Ctrl+S) directamente como C válido, y anidarlos para combos de dos modificadores: `LSFT(LCTL(KC_Z))` (Ctrl+Shift+Z).
+
+**Bug que existía y se corrigió**: `normalizeKeycode()` no reconocía esta sintaxis, y como no coincidía con ninguna rama, caía silenciosamente en `return 'KC_NO'` — es decir, cualquier tecla con `LCTL(...)` en el JSON se convertía en una tecla sin función en el firmware compilado, sin ningún error visible (el validador solo tiraba un *warning* de "keycode desconocido", no bloqueaba). Afectaba a varios templates que ya usaban ese patrón (`audio`, `writer`, el `designer` viejo).
+
+Ahora `normalizeKeycode()` y `isValidKeycode()` reconocen `MOD(KC_X)` y `MOD(MOD(KC_X))` (un nivel de anidado) vía regex y lo pasan verbatim — son 8 modificadores válidos: `LCTL LSFT LALT LGUI RCTL RSFT RALT RGUI`. Si en algún momento hace falta más de un nivel de anidado (raro, QMK lo soporta pero no hay caso de uso real hoy), extender el regex en `generator.ts` y `validator.ts` en paralelo — están duplicados a propósito porque cumplen roles distintos (uno genera C, el otro valida antes de guardar) y no comparten import.
+
+**Bug hermano, mismo mecanismo**: `normalizeKeycode()` reconocía `MO(1)`–`MO(5)`, `TT(1)`–`TT(5)`, `TG(1)`–`TG(5)` porque eran entradas literales hardcodeadas en el `Map` de keycodes — cualquier número fuera de ese rango (o `TO(n)`/`OSL(n)`/`LT(n, KC_X)`, que el validador sí aceptaba) también caía en `KC_NO` en silencio. Salió a la luz al construir el composer de modos (ver más abajo), que necesita `MO`/`TO`/`TG` con números de capa arbitrarios. Se agregó un regex genérico (`/^(MO|TT|TG|TO|OSL)\(\d+\)$/` y el equivalente para `LT`) que cubre cualquier número, dejando las entradas 1-5 del `Map` como redundantes pero inofensivas.
+
+## Composer de modos (`composer.ts`)
+
+`composeKeymaps(name, sources, options)` (`src/core/keymap/composer.ts`) junta varios `Keymap` ("modos") en uno solo, para tener varios roles (programador, diseñador, pixel art...) en **un firmware** con cambio instantáneo desde el teclado en vez de un perfil por rol que hay que reflashear. Devuelve un `Keymap` normal — no se inventó un tipo nuevo — así que el resto del pipeline (`KeymapValidator`, `KeymapGenerator`, `installKeymapCommand`, `keymap preview`/`edit`) lo trata como cualquier otro perfil, sin cambios.
+
+Lo que hace, en orden:
+
+1. Por cada modo, calcula `offset` = cantidad de capas ya acumuladas por los modos anteriores.
+2. Prefija los `macros` del modo (`id` → `${LABEL}_${id}`) para evitar colisiones entre modos, y guarda el mapeo viejo→nuevo id.
+3. Copia las capas del modo, reescribiendo cada keycode con `remapKeycode()`:
+   - `MO|TT|TG|TO|OSL(n)` → `n + offset`
+   - `LT(n, KC_X)` → `n + offset`
+   - `MACRO(id)` → `MACRO(<id prefijado>)`
+   - cualquier otro código, sin tocar
+   - el nombre de cada capa resultante es `"<label>:<nombre original>"` — es lo que se ve en el OLED vía `render_layer()` (que ya lee `layer.name`), da indicador de modo actual sin tocar el generador de OLED.
+4. Los `combos` se concatenan tal cual — matchean por keycode en cualquier capa activa, no por capa/modo, así que no necesitan remapeo (pero tampoco hay aislamiento entre modos; ver limitación en la doc funcional).
+5. Agrega una **capa selectora** al final: fila 0 tiene un `TO(modeStart)` por modo (en el orden de `sources`), el resto `KC_TRNS`.
+6. En la **primera capa de cada modo** (su Base) sobreescribe `selectorKeyPos` (default `36`, ver `rowColFromIndex(36)` en `layout.ts`) con `MO(<capa selectora>)` — es la única tecla que el compose pisa, y se reporta por consola (`overwrittenKeys` en el resultado) qué tenía antes.
+
+`src/commands/keymap.ts` expone esto como `corne keymap compose <name> --modes a,b,c`. `resolveModeSource()` busca primero un perfil con ese nombre (`ProfileManager`) y si no existe cae a `templates/<name>.json`, así se puede componer directo desde templates sin el paso intermedio de `keymap create`.
+
+Por defecto, `composeKeymaps()` también deja el `Keymap` resultante con `config.liveSwitch = { enabled: true }` y `config.composedModes = [{ label, layer }, ...]` — es lo que usa la feature de live-switch (siguiente sección) para saber qué capa activar por nombre, y para decidir si el generador emite el handler de Raw HID.
+
+## Live-switch: cambiar de modo desde la terminal (Raw HID)
+
+`corne keymap switch-mode <name> <modo>` (`src/core/keymap/livesync.ts`) le manda al teclado **ya conectado** (no en bootloader) un comando por Raw HID para saltar de capa, sin reflashear. Dos mitades:
+
+**Firmware** (`KeymapGenerator.generateRawHid()`, gateado por `keymap.config?.liveSwitch?.enabled`, que `getRequiredRulesMk()` traduce en `RAW_ENABLE = yes`):
+
+```c
+#ifdef RAW_ENABLE
+#include "raw_hid.h"
+
+void raw_hid_receive(uint8_t *data, uint8_t length) {
+    if (data[0] == 0x01) {
+        layer_move(data[1]);
+    }
+    uint8_t response[RAW_EPSIZE] = {0};
+    response[0] = data[0];
+    response[1] = data[1];
+    raw_hid_send(response, length);
+}
+#endif
+```
+
+Protocolo de un byte: `data[0] == 0x01` es el único comando (`CMD_SWITCH_LAYER`), `data[1]` es la capa destino. El handler siempre responde (eco del comando + capa) para que el CLI confirme que se aplicó.
+
+**CLI** (`livesync.ts`):
+- `findRawHidDevice()` recorre `node-hid`'s `devices()` filtrando por `usagePage === 0xFF60 && usage === 0x61` (el usage page/id por defecto de Raw HID en QMK) **y** `isCorneKeyboard(vendorId, productId)` (reusa `src/core/bootloader/constants.ts`, para no hablarle por error a otro teclado QMK con Raw HID conectado al mismo tiempo). Un mismo teclado físico expone varias interfaces HID (la de teclado normal + esta), por eso hace falta filtrar por usage page, no alcanza con el VID/PID.
+- `switchLayer()` abre el device y escribe `[0x00, 0x01, <capa>, 0, ...]` — 33 bytes: el primer byte es el Report Id (`0x00`, este dispositivo no usa reports numerados — ver el README de `node-hid`, sección `device.write()`), los otros 32 son el payload (`RAW_EPSIZE`). Después hace `readTimeout()` esperando el eco. La respuesta puede venir con o sin ese byte de Report Id de vuelta según plataforma/driver, así que se acepta tanto 32 como 33 bytes de largo antes de comparar.
+
+**Esto no se puede validar de punta a punta sin hardware real** (necesita el Corne físico, ya flasheado con un firmware compuesto, conectado). Lo que sí está cubierto con tests (`tests/unit/keymap/livesync.test.ts`, mockeando `node-hid` igual que `tests/unit/bootloader/detector.test.ts`) es que el framing del buffer es correcto y que el parseo de la respuesta maneja éxito/timeout/error/ack-inesperado. Si `switch-mode` dice que no encuentra la interfaz Raw HID pero el teclado está conectado, lo primero a revisar es que el `rules.mk` que efectivamente se compiló tenga `RAW_ENABLE = yes` (`getRequiredRulesMk()` lo agrega solo si `liveSwitch.enabled`, y `keymap compose` lo deja así por default salvo `--no-live-switch`). `device:info` (`src/commands/device.ts`) hoy no imprime `usagePage`/`usage` por interfaz — si hace falta debuggear a ese nivel, es un buen próximo agregado ahí.
+
+## Posición física ↔ índice plano
+
+`Layer.keys` es un array de 4 filas con largos desiguales: `[12, 12, 12, 6]` (las primeras 3 filas son 6 izquierda + 6 derecha, la última son los 3+3 del thumb cluster). El índice plano 0-41 (el que usa `set-key --pos`, `keymap preview`, y el editor) es simplemente `Layer.keys.flat()[index]`, pero escribir ahí requiere saber a qué `[fila][columna]` corresponde — eso es lo que hace `rowColFromIndex()` en `layout.ts`. No indexar `layer.keys` a mano en código nuevo; usar `getFlatKey`/`setFlatKey`.
+
+## Ver también
+
+- [`../funcional/EDITOR_KEYMAP.md`](../funcional/EDITOR_KEYMAP.md) — uso desde la terminal.
+- [`../funcional/MODOS_COMPUESTOS.md`](../funcional/MODOS_COMPUESTOS.md) — uso de `keymap compose` desde la terminal.
+- [`../../CLAUDE.md`](../../CLAUDE.md) / [`../../AGENTS.md`](../../AGENTS.md) — guía para agentes de IA trabajando en este repo.

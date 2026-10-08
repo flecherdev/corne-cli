@@ -1,5 +1,15 @@
-import { KeymapValidator } from '../../../src/core/keymap/validator';
+import { KeymapValidator, isValidKeycode } from '../../../src/core/keymap/validator';
 import type { Keymap } from '../../../src/types';
+
+const BASE_LAYER = {
+  name: 'Base',
+  keys: [
+    ['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+    ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+    ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+    ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI'],
+  ],
+};
 
 describe('KeymapValidator', () => {
   let validator: KeymapValidator;
@@ -121,6 +131,143 @@ describe('KeymapValidator', () => {
       const { errors } = validator.validate(keymap);
 
       expect(errors).toHaveLength(0);
+    });
+  });
+
+  describe('macros', () => {
+    it('should accept a valid text macro', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [BASE_LAYER],
+        macros: [{ id: 'M0', name: 'email', type: 'text', text: 'hi@example.com' }],
+      };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors).toHaveLength(0);
+    });
+
+    it('should accept a valid tap-sequence macro', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [BASE_LAYER],
+        macros: [{ id: 'M0', name: 'hi', type: 'tap-sequence', sequence: ['KC_H', 'KC_I'] }],
+      };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors).toHaveLength(0);
+    });
+
+    it('should reject a macro with a duplicate id', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [BASE_LAYER],
+        macros: [
+          { id: 'M0', name: 'a', type: 'text', text: 'a' },
+          { id: 'M0', name: 'b', type: 'text', text: 'b' },
+        ],
+      };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors.some((e) => e.includes('Duplicate macro id'))).toBe(true);
+    });
+
+    it('should reject a text macro with no text', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [BASE_LAYER],
+        macros: [{ id: 'M0', name: 'empty', type: 'text' }],
+      };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors.some((e) => e.includes('M0'))).toBe(true);
+    });
+
+    it('should reject a tap-sequence macro with an invalid keycode', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [BASE_LAYER],
+        macros: [{ id: 'M0', name: 'bad', type: 'tap-sequence', sequence: ['NOT_A_KEYCODE'] }],
+      };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors.some((e) => e.includes('invalid keycode'))).toBe(true);
+    });
+
+    it('should reject a layer referencing an undefined macro', () => {
+      const layerWithMacro = {
+        name: 'Base',
+        keys: [
+          ['MACRO(M0)', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+          ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+          ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+          ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI'],
+        ],
+      };
+      const keymap: Keymap = { name: 'test', layers: [layerWithMacro] };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors.some((e) => e.includes('undefined macro'))).toBe(true);
+    });
+  });
+
+  describe('combos', () => {
+    it('should accept a valid combo', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [BASE_LAYER],
+        combos: [{ name: 'esc', keys: ['KC_J', 'KC_K'], output: 'KC_ESC' }],
+      };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors).toHaveLength(0);
+    });
+
+    it('should reject a combo with fewer than 2 keys', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [BASE_LAYER],
+        combos: [{ name: 'bad', keys: ['KC_J'], output: 'KC_ESC' }],
+      };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors.some((e) => e.includes('at least 2 keys'))).toBe(true);
+    });
+
+    it('should reject a combo with an invalid output keycode', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [BASE_LAYER],
+        combos: [{ name: 'bad', keys: ['KC_J', 'KC_K'], output: 'NOT_A_KEYCODE' }],
+      };
+
+      const { errors } = validator.validate(keymap);
+      expect(errors.some((e) => e.includes('invalid output keycode'))).toBe(true);
+    });
+  });
+
+  describe('isValidKeycode', () => {
+    it('should accept MACRO(id) syntax', () => {
+      expect(isValidKeycode('MACRO(M0)')).toBe(true);
+    });
+
+    it('should accept MO/TT/TG/OSL layer keys', () => {
+      expect(isValidKeycode('MO(1)')).toBe(true);
+      expect(isValidKeycode('TT(2)')).toBe(true);
+      expect(isValidKeycode('TG(3)')).toBe(true);
+      expect(isValidKeycode('OSL(1)')).toBe(true);
+    });
+
+    it('should reject garbage', () => {
+      expect(isValidKeycode('NOT_A_KEYCODE')).toBe(false);
+    });
+
+    it('should accept QMK modifier-wrapped keycodes like LCTL(KC_S)', () => {
+      expect(isValidKeycode('LCTL(KC_S)')).toBe(true);
+      expect(isValidKeycode('LSFT(KC_TAB)')).toBe(true);
+    });
+
+    it('should accept one level of nested modifier wrapping like LSFT(LCTL(KC_Z))', () => {
+      expect(isValidKeycode('LSFT(LCTL(KC_Z))')).toBe(true);
     });
   });
 });

@@ -31,10 +31,10 @@ src/
 │   └── macos.ts     # macOS QMK setup
 ├── core/
 │   ├── bootloader/  # HID detection, flashing logic
-│   └── keymap/      # Generator, Manager, Validator, Converter
+│   └── keymap/      # Generator, Manager, Validator, Converter, Layout
 └── types/           # TypeScript interfaces
 tests/
-└── unit/            # 38 tests (generator, validator, etc.)
+└── unit/            # Generator, validator, layout, detector, etc.
 ```
 
 ## Key Patterns
@@ -54,6 +54,13 @@ Cached with 1s TTL in `src/core/bootloader/detector.ts`.
 
 ### Keymap Generation
 `KeymapGenerator` in `src/core/keymap/generator.ts` converts JSON to QMK C code.
+
+### Physical Layout
+`src/core/keymap/layout.ts` is the single source of truth for the Corne's physical
+shape (3 rows of 6+6 keys + 3+3 thumb cluster, 42 positions total, indexed the same
+way as `Layer.keys.flat()`). Both `keymap preview` and the interactive key editor
+render through `renderLayerShape()` so they always show the same thing. Use
+`getFlatKey`/`setFlatKey`/`rowColFromIndex` instead of indexing `layer.keys` by hand.
 
 ## Common Errors
 
@@ -141,3 +148,77 @@ corne keymap install miclayout --via
 The CLI will prompt to enable VIA if not set in config and `--yes` is not passed. When enabled, generates:
 - `rules.mk`: `VIA_ENABLE = yes`, `LTO_ENABLE = yes`, `VIA_INSECURE = yes`
 - `keymap.c`: `#include "via.h"`
+
+Note: this is firmware-side VIA (edit from the [VIA web app](https://caniusevia.com) after
+flashing). The CLI does not yet speak the VIA HID protocol itself — there is no live,
+no-reflash sync from the terminal. Editing happens on the JSON profile (interactively or
+via the commands below) and takes effect after `keymap install`.
+
+## Keys, Macros & Combos
+
+Two ways to change what a key does: the interactive editor, or single-shot commands
+meant for scripts/AI agents (no prompts, exit code 1 on failure, `--json` where useful).
+
+### Interactive editor
+
+`corne keymap edit <name>` now has **Keys**, **Macros**, and **Combos** menu entries in
+addition to OLED/description/settings. All three render the keyboard's real physical
+shape (`renderLayerShape`, `src/core/keymap/layout.ts`) before asking for input, so you
+always see the Corne's actual stagger + thumb cluster, not just a raw key list. Adding a
+macro offers to assign it to a key immediately; adding a combo lets you reference key
+positions by the numbers shown in the rendered shape instead of typing keycodes by hand.
+
+### Non-interactive commands
+
+```bash
+# Set a single key: layer, flat position (0-41, per `keymap preview`), new keycode
+corne keymap set-key miclayout --layer 0 --pos 1 --code KC_SEMICOLON
+
+# Macros (SEND_STRING text, or a tap-sequence of keycodes)
+corne keymap macro add miclayout --id M0 --name email --text "hi@example.com"
+corne keymap macro add miclayout --id M1 --name hi --tap "KC_H KC_I"
+corne keymap macro list miclayout [--json]
+corne keymap macro remove miclayout M0
+
+# Combos: N keycodes held together -> one output keycode
+corne keymap combo add miclayout --keys KC_J,KC_K --output KC_ESC --name esc
+corne keymap combo list miclayout [--json]
+corne keymap combo remove miclayout 0
+
+# Read the full keymap as JSON (for an agent to inspect current state)
+corne keymap show miclayout --json
+```
+
+Reference a macro from a key with `MACRO(<id>)` as the keycode, e.g.
+`corne keymap set-key miclayout --layer 0 --pos 5 --code "MACRO(M0)"`.
+
+Generated code: macros and keylog OLED capture share a single `process_record_user`
+(see `KeymapGenerator.generateProcessRecordUser` in `generator.ts` — never add a second
+definition of that function). Combos require `COMBO_ENABLE = yes` in `rules.mk`;
+`installKeymapCommand` gets this from `keymapGenerator.getRequiredRulesMk(keymap)` and
+merges it with the VIA flags instead of overwriting the file.
+
+## Composed modes (multiple roles, one firmware)
+
+`corne keymap compose <name> --modes fullstack,designer,pixel-art [--key-pos 36]`
+(`src/core/keymap/composer.ts`) merges several profiles/templates into one keymap: all
+their layers concatenated (with `MO`/`TT`/`TG`/`TO`/`OSL`/`LT` layer numbers and
+`MACRO(id)` references offset to the new global numbering, macro ids prefixed per mode
+to avoid collisions), plus a mode-selector layer. Each mode's Base layer has one thumb
+key (position 36 by default) replaced with `MO(<selector layer>)`; hold it and tap
+1/2/3... to `TO()` straight into any other mode — instant, no reflash. The output is an
+ordinary `Keymap`, so `keymap install`/`preview`/`edit` work on it unchanged. See
+[docs/funcional/MODOS_COMPUESTOS.md](docs/funcional/MODOS_COMPUESTOS.md).
+
+By default, `compose` also enables Raw HID (`config.liveSwitch`, `RAW_ENABLE = yes` in
+rules.mk) and records `config.composedModes` (label → starting layer) on the saved
+profile. `corne keymap switch-mode <name> <mode>` (`src/core/keymap/livesync.ts`) then
+switches modes **from the terminal** instead of holding the thumb key — it sends a
+Raw HID command (usage page `0xFF60`/usage `0x61`, filtered by `isCorneKeyboard()` from
+`src/core/bootloader/constants.ts`) to the already-connected (non-bootloader) keyboard,
+which calls `layer_move()` via the `raw_hid_receive()` handler `KeymapGenerator`
+generates. This is the first CLI code path that *writes* to an already-connected
+keyboard — the real USB round-trip can only be verified on physical hardware, not by an
+AI agent; treat changes here with extra care and prefer running `npm test` (which mocks
+`node-hid`, see `tests/unit/keymap/livesync.test.ts`) plus a manual check on real
+hardware over assuming it works. Disable with `keymap compose --no-live-switch`.

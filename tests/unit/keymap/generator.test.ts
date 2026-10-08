@@ -338,6 +338,98 @@ describe('KeymapGenerator', () => {
       expect(result).toContain('MO(2)');
     });
 
+    it('should normalize MACRO(id) to the generated enum name', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [
+          {
+            name: 'Base',
+            keys: [
+              ['MACRO(M0)', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+              ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+              ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+              ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']
+            ]
+          }
+        ],
+        macros: [{ id: 'M0', name: 'test', type: 'text', text: 'hi' }],
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('CORNE_MACRO_M0');
+    });
+
+    it('should pass through QMK modifier-wrapped keycodes like LCTL(KC_S)', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [
+          {
+            name: 'Base',
+            keys: [
+              ['LCTL(KC_S)', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+              ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+              ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+              ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']
+            ]
+          }
+        ]
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('LCTL(KC_S)');
+      expect(result).not.toContain('KC_NO');
+    });
+
+    it('should pass through a nested two-modifier keycode like LSFT(LCTL(KC_Z))', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [
+          {
+            name: 'Base',
+            keys: [
+              ['LSFT(LCTL(KC_Z))', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+              ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+              ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+              ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']
+            ]
+          }
+        ]
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('LSFT(LCTL(KC_Z))');
+      expect(result).not.toContain('KC_NO');
+    });
+
+    it('should handle layer-switching keycodes beyond the hardcoded 1-5 range', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [
+          {
+            name: 'Base',
+            keys: [
+              ['TO(0)', 'MO(6)', 'TG(8)', 'LT(6,KC_SPC)', 'OSL(7)', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+              ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+              ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+              ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']
+            ]
+          }
+        ]
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('TO(0)');
+      expect(result).toContain('MO(6)');
+      expect(result).toContain('TG(8)');
+      expect(result).toContain('LT(6,KC_SPC)');
+      expect(result).toContain('OSL(7)');
+      expect(result).not.toContain('KC_NO');
+    });
+
     it('should convert KC_TRNS to KC_TRNS', () => {
       const keymap: Keymap = {
         name: 'test',
@@ -357,6 +449,156 @@ describe('KeymapGenerator', () => {
       const result = generator.generate(keymap, { keyboard: 'crkbd' });
 
       expect(result).toContain('KC_TRNS');
+    });
+  });
+
+  const SIMPLE_LAYER = {
+    name: 'Base',
+    keys: [
+      ['KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_A', 'KC_S'],
+      ['KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_Z', 'KC_X', 'KC_C'],
+      ['KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_SPC', 'KC_ENT', 'KC_BSPC', 'KC_ESC', 'KC_TAB'],
+      ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI'],
+    ],
+  };
+
+  describe('macro code generation', () => {
+    it('should emit SEND_STRING for a text macro', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        macros: [{ id: 'M0', name: 'email', type: 'text', text: 'hi@example.com' }],
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('enum custom_keycodes');
+      expect(result).toContain('CORNE_MACRO_M0 = SAFE_RANGE');
+      expect(result).toContain('SEND_STRING("hi@example.com")');
+      expect(result).toContain('process_record_user');
+    });
+
+    it('should emit tap_code16 calls for a tap-sequence macro', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        macros: [{ id: 'M0', name: 'hi', type: 'tap-sequence', sequence: ['KC_H', 'KC_I'] }],
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('tap_code16(KC_H)');
+      expect(result).toContain('tap_code16(KC_I)');
+    });
+
+    it('should combine macro dispatch and keylog capture in a single process_record_user', () => {
+      const keymap: Keymap = {
+        name: 'test-combined',
+        layers: [SIMPLE_LAYER],
+        macros: [{ id: 'M0', name: 'email', type: 'text', text: 'hi@example.com' }],
+        config: {
+          oledConfig: { enabled: true, leftDisplay: { type: 'keylog' }, rightDisplay: { type: 'none' }, rotation: 0 },
+        },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      const occurrences = result.match(/bool process_record_user/g) || [];
+      expect(occurrences).toHaveLength(1);
+      expect(result).toContain('SEND_STRING("hi@example.com")');
+      expect(result).toContain('get_keycode_string(keycode)');
+      expect(result).toContain('last_key_str');
+    });
+
+    it('should NOT emit macro code when no macros are defined', () => {
+      const keymap: Keymap = { name: 'test', layers: [SIMPLE_LAYER] };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).not.toContain('enum custom_keycodes');
+      expect(result).not.toContain('process_record_user');
+    });
+  });
+
+  describe('combo code generation', () => {
+    it('should emit combo arrays and key_combos', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        combos: [{ name: 'esc', keys: ['KC_J', 'KC_K'], output: 'KC_ESC' }],
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('enum combos');
+      expect(result).toContain('COMBO_0');
+      expect(result).toContain('const uint16_t PROGMEM combo0_keys[] = {KC_J, KC_K, COMBO_END};');
+      expect(result).toContain('combo_t key_combos[]');
+      expect(result).toContain('COMBO(combo0_keys, KC_ESC)');
+    });
+
+    it('should NOT emit combo code when no combos are defined', () => {
+      const keymap: Keymap = { name: 'test', layers: [SIMPLE_LAYER] };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).not.toContain('enum combos');
+    });
+  });
+
+  describe('getRequiredRulesMk', () => {
+    it('should require COMBO_ENABLE when combos are defined', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        combos: [{ name: 'esc', keys: ['KC_J', 'KC_K'], output: 'KC_ESC' }],
+      };
+
+      expect(generator.getRequiredRulesMk(keymap)).toContain('COMBO_ENABLE = yes');
+    });
+
+    it('should require RAW_ENABLE when liveSwitch is enabled', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        config: { liveSwitch: { enabled: true } },
+      };
+
+      expect(generator.getRequiredRulesMk(keymap)).toContain('RAW_ENABLE = yes');
+    });
+
+    it('should return an empty list when there is nothing to enable', () => {
+      const keymap: Keymap = { name: 'test', layers: [SIMPLE_LAYER] };
+
+      expect(generator.getRequiredRulesMk(keymap)).toEqual([]);
+    });
+  });
+
+  describe('raw HID (live-switch) code generation', () => {
+    it('should emit raw_hid_receive with layer_move when liveSwitch is enabled', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        config: { liveSwitch: { enabled: true } },
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).toContain('#ifdef RAW_ENABLE');
+      expect(result).toContain('#include "raw_hid.h"');
+      expect(result).toContain('void raw_hid_receive(uint8_t *data, uint8_t length)');
+      expect(result).toContain('layer_move(data[1])');
+      expect(result).toContain('raw_hid_send(response, length)');
+      expect(result).toContain('#endif // RAW_ENABLE');
+    });
+
+    it('should NOT emit raw_hid_receive when liveSwitch is not enabled', () => {
+      const keymap: Keymap = { name: 'test', layers: [SIMPLE_LAYER] };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      expect(result).not.toContain('raw_hid_receive');
+      expect(result).not.toContain('RAW_ENABLE');
     });
   });
 });

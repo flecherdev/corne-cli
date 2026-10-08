@@ -1,0 +1,43 @@
+{
+  "name": "pixel-art",
+  "description": "Pixel art con Aseprite - herramientas de dibujo, capas, animación (frames/onion skin)",
+  "author": "corne-cli",
+  "keyboard": {
+    "name": "Corne",
+    "keys": 42,
+    "layout": "split_3x6_3"
+  },
+  "layers": [
+    {
+      "name": "Base",
+      "keys": [
+        ["KC_TAB", "KC_Q", "KC_W", "KC_E", "KC_R", "KC_T", "KC_Y", "KC_U", "KC_I", "KC_O", "KC_P", "KC_LBRC"],
+        ["KC_ESC", "KC_A", "KC_S", "KC_D", "KC_F", "KC_G", "KC_H", "KC_J", "KC_K", "KC_L", "KC_SCLN", "KC_QUOT"],
+        ["KC_LSFT", "KC_Z", "KC_X", "KC_C", "KC_V", "KC_B", "KC_N", "KC_M", "KC_COMM", "KC_DOT", "KC_SLSH", "KC_RSFT"],
+        ["KC_LCTL", "MO(1)", "KC_SPC", "KC_ENT", "MO(2)", "KC_RALT"]
+      ]
+    },
+    {
+      "name": "Herramientas",
+      "keys": [
+        ["KC_B", "KC_E", "KC_G", "KC_I", "KC_L", "KC_U", "LSFT(KC_U)", "KC_M", "KC_Q", "KC_W", "KC_V", "KC_H"],
+        ["KC_Z", "KC_X", "LCTL(KC_QUOT)", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+        ["LSFT(KC_H)", "LSFT(KC_V)", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+        ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"]
+      ]
+    },
+    {
+      "name": "Animación",
+      "keys": [
+        ["LCTL(KC_Z)", "LCTL(KC_Y)", "LCTL(KC_S)", "LSFT(KC_N)", "LALT(KC_N)", "KC_ENT", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+        ["KC_LEFT", "KC_RIGHT", "KC_F3", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+        ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+        ["KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"]
+      ]
+    }
+  ],
+  "config": {
+    "tappingTerm": 200,
+    "permissiveHold": true
+  }
+}

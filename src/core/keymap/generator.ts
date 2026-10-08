@@ -1,4 +1,4 @@
-import type { Keymap, Layer, OLEDDisplayConfig } from '../../types';
+import type { Keymap, Layer, MacroDefinition, ComboDefinition, OLEDDisplayConfig } from '../../types';
 
 export interface KeymapGeneratorOptions {
   keyboard: string;
@@ -205,6 +205,11 @@ export class KeymapGenerator {
 
     lines.push('');
 
+    const hasMacros = (keymap.macros?.length ?? 0) > 0;
+    if (hasMacros) {
+      lines.push(...this.generateMacroEnum(keymap.macros!));
+    }
+
     const layoutMacro = keymap.config?.layoutMacro || getDefaultLayoutMacro(keyboard);
 
     if (isCrkbd) {
@@ -244,11 +249,160 @@ export class KeymapGenerator {
     lines.push('};');
     lines.push('');
 
+    if (keymap.combos && keymap.combos.length > 0) {
+      lines.push(...this.generateCombos(keymap.combos));
+    }
+
+    const needsKeylog = this.oledNeedsKeylog(keymap);
+    if (hasMacros || needsKeylog) {
+      lines.push(...this.generateProcessRecordUser(keymap.macros, needsKeylog));
+    }
+
     if (keymap.config?.oledConfig?.enabled) {
       lines.push(...this.generateOledConfig(keymap));
     }
 
+    if (keymap.config?.liveSwitch?.enabled) {
+      lines.push(...this.generateRawHid());
+    }
+
     return lines.join('\n');
+  }
+
+  /**
+   * Flags this keymap requires in rules.mk beyond what installKeymapCommand already
+   * manages (e.g. VIA). Callers should merge these into the existing rules.mk rather
+   * than overwrite it, since multiple features can each require their own flag.
+   */
+  getRequiredRulesMk(keymap: Keymap): string[] {
+    const lines: string[] = [];
+    if (keymap.combos && keymap.combos.length > 0) {
+      lines.push('COMBO_ENABLE = yes');
+    }
+    if (keymap.config?.liveSwitch?.enabled) {
+      lines.push('RAW_ENABLE = yes');
+    }
+    return lines;
+  }
+
+  /**
+   * Raw HID handler so the CLI can switch composed modes (layers) live, without
+   * reflashing. Protocol: data[0] === 0x01 -> layer_move(data[1]); the handler
+   * always echoes the command back via raw_hid_send() as an ack.
+   * See docs/tecnica/ARQUITECTURA_KEYMAP.md for the CLI side (src/core/keymap/livesync.ts).
+   */
+  private generateRawHid(): string[] {
+    return [
+      '',
+      '#ifdef RAW_ENABLE',
+      '#include "raw_hid.h"',
+      '',
+      'void raw_hid_receive(uint8_t *data, uint8_t length) {',
+      '    if (data[0] == 0x01) {',
+      '        layer_move(data[1]);',
+      '    }',
+      '',
+      '    uint8_t response[RAW_EPSIZE] = {0};',
+      '    response[0] = data[0];',
+      '    response[1] = data[1];',
+      '    raw_hid_send(response, length);',
+      '}',
+      '#endif // RAW_ENABLE',
+    ];
+  }
+
+  private macroEnumName(id: string): string {
+    return `CORNE_MACRO_${id.toUpperCase().replace(/[^A-Z0-9_]/g, '_')}`;
+  }
+
+  private generateMacroEnum(macros: MacroDefinition[]): string[] {
+    const lines: string[] = [];
+    lines.push('enum custom_keycodes {');
+    macros.forEach((macro, i) => {
+      const name = this.macroEnumName(macro.id);
+      lines.push(`    ${name}${i === 0 ? ' = SAFE_RANGE' : ''},`);
+    });
+    lines.push('};');
+    lines.push('');
+    return lines;
+  }
+
+  private oledNeedsKeylog(keymap: Keymap): boolean {
+    const cfg = keymap.config?.oledConfig;
+    if (!cfg?.enabled) return false;
+    return cfg.leftDisplay.type === 'keylog' || cfg.rightDisplay.type === 'keylog';
+  }
+
+  /**
+   * Single process_record_user combining macro dispatch and keylog capture, so the
+   * two features never emit conflicting definitions of the same C function.
+   */
+  private generateProcessRecordUser(macros: MacroDefinition[] | undefined, needsKeylog: boolean): string[] {
+    const lines: string[] = [];
+    const hasMacros = !!macros && macros.length > 0;
+
+    if (needsKeylog) {
+      lines.push('static char last_key_str[24] = {0};');
+      lines.push('');
+    }
+
+    lines.push('bool process_record_user(uint16_t keycode, keyrecord_t *record) {');
+    lines.push('    if (record->event.pressed) {');
+
+    if (hasMacros) {
+      lines.push('        switch (keycode) {');
+      macros!.forEach((macro) => {
+        lines.push(`            case ${this.macroEnumName(macro.id)}:`);
+        if (macro.type === 'text') {
+          lines.push(`                SEND_STRING(${JSON.stringify(macro.text ?? '')});`);
+        } else {
+          (macro.sequence ?? []).forEach((code) => {
+            lines.push(`                tap_code16(${this.normalizeKeycode(code)});`);
+          });
+        }
+        lines.push('                return false;');
+      });
+      lines.push('            default:');
+      lines.push('                break;');
+      lines.push('        }');
+    }
+
+    if (needsKeylog) {
+      lines.push('        snprintf(last_key_str, sizeof(last_key_str), "%s", get_keycode_string(keycode));');
+    }
+
+    lines.push('    }');
+    lines.push('    return true;');
+    lines.push('}');
+    lines.push('');
+
+    return lines;
+  }
+
+  private generateCombos(combos: ComboDefinition[]): string[] {
+    const lines: string[] = [];
+
+    lines.push('enum combos {');
+    combos.forEach((_combo, i) => {
+      lines.push(`    COMBO_${i},`);
+    });
+    lines.push('};');
+    lines.push('');
+
+    combos.forEach((combo, i) => {
+      const keys = combo.keys.map((k) => this.normalizeKeycode(k)).join(', ');
+      lines.push(`const uint16_t PROGMEM combo${i}_keys[] = {${keys}, COMBO_END};`);
+    });
+    lines.push('');
+
+    lines.push('combo_t key_combos[] = {');
+    combos.forEach((combo, i) => {
+      lines.push(`    [COMBO_${i}] = COMBO(combo${i}_keys, ${this.normalizeKeycode(combo.output)}),`);
+    });
+    lines.push('};');
+    lines.push('');
+
+    return lines;
   }
 
   private encodeLayerCrkbd(layer: Layer, layoutMacro: string = 'LAYOUT_split_3x6_3'): string {
@@ -303,6 +457,29 @@ export class KeymapGenerator {
       return upper;
     }
 
+    const macroMatch = /^MACRO\(([A-Za-z0-9_]+)\)$/.exec(code);
+    if (macroMatch) {
+      return this.macroEnumName(macroMatch[1]);
+    }
+
+    // QMK modifier-wrapped keycode, e.g. LCTL(KC_S) for Ctrl+S, or one level of
+    // nesting for two-modifier combos like LSFT(LCTL(KC_Z)) for Ctrl+Shift+Z.
+    // Passed through verbatim since it's already valid QMK C syntax.
+    const MOD = '(?:LCTL|LSFT|LALT|LGUI|RCTL|RSFT|RALT|RGUI)';
+    const modWrapRe = new RegExp(`^${MOD}\\((?:${MOD}\\(KC_[A-Z0-9_]+\\)|KC_[A-Z0-9_]+)\\)$`);
+    if (modWrapRe.test(upper)) {
+      return upper;
+    }
+
+    // Layer-switching keycodes for any layer number, not just the 1-5 range
+    // hardcoded in the keycodes map above (composed keymaps can have many more).
+    if (/^(MO|TT|TG|TO|OSL)\(\d+\)$/.test(upper)) {
+      return upper;
+    }
+    if (/^LT\(\d+,\s*KC_[A-Z0-9_]+\)$/.test(upper)) {
+      return upper;
+    }
+
     if (code.startsWith('FN')) {
       const num = code.substring(2);
       if (/^\d+$/.test(num)) {
@@ -354,18 +531,9 @@ export class KeymapGenerator {
     const needsKeylog = left.type === 'keylog' || right.type === 'keylog';
     const needsStatus = left.type === 'status' || right.type === 'status';
 
-    // Key logger state + process_record_user
-    if (needsKeylog) {
-      lines.push('static char last_key_str[24] = {0};');
-      lines.push('');
-      lines.push('bool process_record_user(uint16_t keycode, keyrecord_t *record) {');
-      lines.push('    if (record->event.pressed) {');
-      lines.push('        snprintf(last_key_str, sizeof(last_key_str), "%s", get_keycode_string(keycode));');
-      lines.push('    }');
-      lines.push('    return true;');
-      lines.push('}');
-      lines.push('');
-    }
+    // Key logger state (last_key_str) and its process_record_user case are emitted
+    // once at the top level by generateProcessRecordUser(), so macros and keylog
+    // never produce two conflicting definitions of the same C function.
 
     // Layer render
     if (needsKeylog || needsStatus) {

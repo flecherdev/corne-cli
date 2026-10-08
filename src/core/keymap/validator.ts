@@ -1,6 +1,6 @@
 // Keymap validator
 
-import { Keymap, ValidationResult } from '../../types';
+import { Keymap, MacroDefinition, ComboDefinition, ValidationResult } from '../../types';
 
 // QMK key codes reference (subset - most common ones)
 const VALID_KEYCODES = new Set([
@@ -52,6 +52,60 @@ const VALID_KEYCODES = new Set([
   'KC_LCAG', 'RESET', 'EEP_RST',
   '_______', 'XXXXXXX',
 ]);
+
+/**
+ * Check if a key code is valid QMK syntax. Standalone so it can be reused
+ * outside the validator (e.g. the interactive key editor) without duplicating
+ * the keycode table.
+ */
+export function isValidKeycode(code: string): boolean {
+  if (VALID_KEYCODES.has(code)) {
+    return true;
+  }
+
+  // Layer tap: LT(layer, key)
+  if (/^LT\(\d+,\s*KC_[A-Z0-9_]+\)$/.test(code)) {
+    return true;
+  }
+
+  // Mod-tap: MT(mod, key) or shortcuts like LCTL_T(KC_ESC)
+  if (/^(MT|LCTL_T|LSFT_T|LALT_T|LGUI_T|RCTL_T|RSFT_T|RALT_T|RGUI_T)\([^)]+\)$/.test(code)) {
+    return true;
+  }
+
+  // Momentary layer: MO(layer)
+  if (/^MO\(\d+\)$/.test(code)) {
+    return true;
+  }
+
+  // Toggle layer: TG(layer) or TO(layer), or one-shot layer: OSL(layer)
+  if (/^T[GO]\(\d+\)$/.test(code) || /^OSL\(\d+\)$/.test(code)) {
+    return true;
+  }
+
+  // Tap toggle: TT(layer)
+  if (/^TT\(\d+\)$/.test(code)) {
+    return true;
+  }
+
+  // Macro reference: MACRO(id) - id validity against defined macros is checked separately
+  if (/^MACRO\([A-Za-z0-9_]+\)$/.test(code)) {
+    return true;
+  }
+
+  // QMK modifier-wrapped keycode, e.g. LCTL(KC_S) for Ctrl+S, or one level of
+  // nesting for two-modifier combos like LSFT(LCTL(KC_Z)) for Ctrl+Shift+Z
+  if (/^(?:LCTL|LSFT|LALT|LGUI|RCTL|RSFT|RALT|RGUI)\((?:(?:LCTL|LSFT|LALT|LGUI|RCTL|RSFT|RALT|RGUI)\(KC_[A-Za-z0-9_]+\)|KC_[A-Za-z0-9_]+)\)$/i.test(code)) {
+    return true;
+  }
+
+  // Allow custom key codes
+  if (code.startsWith('CUSTOM_')) {
+    return true;
+  }
+
+  return false;
+}
 
 export class KeymapValidator {
   /**
@@ -105,6 +159,29 @@ export class KeymapValidator {
       warnings.push(...oledWarnings);
     }
 
+    // Validate macros and cross-check MACRO(id) references from layer keys
+    const macroIds = new Set<string>();
+    if (keymap.macros) {
+      errors.push(...this.validateMacros(keymap.macros, macroIds));
+    }
+
+    if (keymap.layers) {
+      for (const layer of keymap.layers) {
+        if (!layer.keys || !Array.isArray(layer.keys)) continue;
+        for (const key of layer.keys.flat()) {
+          const match = /^MACRO\(([A-Za-z0-9_]+)\)$/.exec(key);
+          if (match && !macroIds.has(match[1])) {
+            errors.push(`Layer "${layer.name}" references undefined macro "${match[1]}"`);
+          }
+        }
+      }
+    }
+
+    // Validate combos
+    if (keymap.combos) {
+      errors.push(...this.validateCombos(keymap.combos));
+    }
+
     return {
       valid: errors.length === 0,
       errors,
@@ -116,37 +193,80 @@ export class KeymapValidator {
    * Check if a key code is valid
    */
   private isValidKeyCode(code: string): boolean {
-    // Check basic keycodes
-    if (VALID_KEYCODES.has(code)) {
-      return true;
+    return isValidKeycode(code);
+  }
+
+  /**
+   * Validate macro definitions. Collects valid ids into `macroIds` for cross-referencing.
+   */
+  private validateMacros(macros: MacroDefinition[], macroIds: Set<string>): string[] {
+    const errors: string[] = [];
+    const seen = new Set<string>();
+
+    for (const macro of macros) {
+      if (!macro.id || macro.id.trim() === '') {
+        errors.push('Macro must have a non-empty id');
+        continue;
+      }
+
+      if (seen.has(macro.id)) {
+        errors.push(`Duplicate macro id "${macro.id}"`);
+        continue;
+      }
+      seen.add(macro.id);
+      macroIds.add(macro.id);
+
+      if (!macro.name || macro.name.trim() === '') {
+        errors.push(`Macro "${macro.id}" must have a name`);
+      }
+
+      if (macro.type === 'text') {
+        if (!macro.text || macro.text.length === 0) {
+          errors.push(`Macro "${macro.id}" has type "text" but no text`);
+        }
+      } else if (macro.type === 'tap-sequence') {
+        if (!macro.sequence || macro.sequence.length === 0) {
+          errors.push(`Macro "${macro.id}" has type "tap-sequence" but no sequence`);
+        } else {
+          for (const code of macro.sequence) {
+            if (!isValidKeycode(code)) {
+              errors.push(`Macro "${macro.id}" has invalid keycode in sequence: ${code}`);
+            }
+          }
+        }
+      } else {
+        errors.push(`Macro "${macro.id}" has unknown type "${macro.type}"`);
+      }
     }
 
-    // Check layer tap: LT(layer, key)
-    if (/^LT\(\d+,\s*KC_[A-Z0-9_]+\)$/.test(code)) {
-      return true;
-    }
+    return errors;
+  }
 
-    // Check mod-tap: MT(mod, key) or shortcuts like LCTL_T(KC_ESC)
-    if (/^(MT|LCTL_T|LSFT_T|LALT_T|LGUI_T|RCTL_T|RSFT_T|RALT_T|RGUI_T)\([^)]+\)$/.test(code)) {
-      return true;
-    }
+  /**
+   * Validate combo definitions.
+   */
+  private validateCombos(combos: ComboDefinition[]): string[] {
+    const errors: string[] = [];
 
-    // Check momentary layer: MO(layer)
-    if (/^MO\(\d+\)$/.test(code)) {
-      return true;
-    }
+    combos.forEach((combo, index) => {
+      const label = combo.name || `#${index}`;
 
-    // Check toggle layer: TG(layer) or TO(layer)
-    if (/^T[GO]\(\d+\)$/.test(code)) {
-      return true;
-    }
+      if (!combo.keys || combo.keys.length < 2) {
+        errors.push(`Combo "${label}" must have at least 2 keys`);
+      } else {
+        for (const key of combo.keys) {
+          if (!isValidKeycode(key)) {
+            errors.push(`Combo "${label}" has invalid keycode: ${key}`);
+          }
+        }
+      }
 
-    // Allow custom key codes
-    if (code.startsWith('CUSTOM_')) {
-      return true;
-    }
+      if (!combo.output || !isValidKeycode(combo.output)) {
+        errors.push(`Combo "${label}" has invalid output keycode: ${combo.output}`);
+      }
+    });
 
-    return false;
+    return errors;
   }
 
   /**

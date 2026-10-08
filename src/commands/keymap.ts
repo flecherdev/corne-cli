@@ -8,8 +8,8 @@ import fs from 'fs/promises';
 import fsp from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
-import { ProfileManager, KeymapValidator, keymapGenerator, getDefaultLayoutMacro } from '../core/keymap';
-import type { Keymap, OLEDConfig, ConverterType } from '../types';
+import { ProfileManager, KeymapValidator, keymapGenerator, getDefaultLayoutMacro, renderLayerShape, getFlatKey, setFlatKey, isValidKeycode, composeKeymaps, switchLayer } from '../core/keymap';
+import type { Keymap, OLEDConfig, ConverterType, MacroDefinition, ComboDefinition } from '../types';
 
 const profileManager = new ProfileManager();
 const validator = new KeymapValidator();
@@ -175,6 +175,9 @@ export async function editKeymapCommand(name: string): Promise<void> {
           name: 'action',
           message: 'What would you like to edit?',
           choices: [
+            { name: '🎹  Keys', value: 'keys' },
+            { name: '⌨️  Macros', value: 'macros' },
+            { name: '🔀  Combos', value: 'combos' },
             { name: '🖥️  OLED Displays', value: 'oled' },
             { name: '📝  Description', value: 'description' },
             { name: '⚙️  Advanced Settings', value: 'settings' },
@@ -185,6 +188,18 @@ export async function editKeymapCommand(name: string): Promise<void> {
       ]);
 
       switch (action) {
+        case 'keys':
+          await editKeysMenu(keymap);
+          break;
+
+        case 'macros':
+          await editMacrosMenu(keymap);
+          break;
+
+        case 'combos':
+          await editCombosMenu(keymap);
+          break;
+
         case 'oled':
           if (!keymap.config) {
             keymap.config = { tappingTerm: 200, permissiveHold: true };
@@ -229,6 +244,13 @@ export async function editKeymapCommand(name: string): Promise<void> {
         }
 
         case 'save': {
+          const validation = validator.validate(keymap);
+          if (!validation.valid) {
+            console.log(chalk.red('\nCannot save, keymap is invalid:'));
+            validation.errors.forEach((error) => console.log(chalk.red(`  • ${error}`)));
+            break;
+          }
+
           const saveSpinner = ora('Saving keymap...').start();
           await profileManager.save(keymap);
           saveSpinner.succeed(chalk.green('Keymap saved successfully'));
@@ -279,10 +301,22 @@ export async function deleteKeymapCommand(name: string): Promise<void> {
 }
 
 /**
- * Show keymap information
+ * Show keymap information. `--json` prints the raw keymap object (no ANSI/spinners)
+ * so an agent or script can read the exact current state.
  */
-export async function showKeymapCommand(name: string): Promise<void> {
+export async function showKeymapCommand(name: string, options: { json?: boolean } = {}): Promise<void> {
   try {
+    if (options.json) {
+      if (!(await profileManager.exists(name))) {
+        console.error(JSON.stringify({ error: `Keymap "${name}" not found` }));
+        process.exitCode = 1;
+        return;
+      }
+      const keymap = await profileManager.load(name);
+      console.log(JSON.stringify(keymap, null, 2));
+      return;
+    }
+
     const spinner = ora('Loading keymap...').start();
 
     if (!(await profileManager.exists(name))) {
@@ -463,6 +497,268 @@ async function promptOLEDConfig(existingConfig?: OLEDConfig): Promise<OLEDConfig
 }
 
 /**
+ * Prompt for which layer to operate on.
+ */
+async function promptLayerIndex(keymap: Keymap, message = 'Which layer?'): Promise<number> {
+  const { layerIndex } = await inquirer.prompt([
+    {
+      type: 'list',
+      name: 'layerIndex',
+      message,
+      choices: keymap.layers.map((l, i) => ({ name: `${i}: ${l.name}`, value: i })),
+    },
+  ]);
+  return layerIndex;
+}
+
+/**
+ * Show a layer's real shape, then prompt for a position and keycode to set there.
+ * `presetCode` skips the keycode prompt (used when assigning a freshly created macro).
+ */
+async function setKeyAtPrompt(keymap: Keymap, presetCode?: string): Promise<void> {
+  const layerIndex = await promptLayerIndex(keymap);
+  const layer = keymap.layers[layerIndex];
+  console.log(renderLayerShape(layer, { format: (label) => chalk.white(label) }));
+
+  const { pos } = await inquirer.prompt([
+    {
+      type: 'input',
+      name: 'pos',
+      message: 'Position to set (0-41, see numbers above):',
+      validate: (v: string): boolean | string => {
+        const n = Number(v);
+        return (Number.isInteger(n) && n >= 0 && n <= 41) || 'Enter a number between 0 and 41';
+      },
+    },
+  ]);
+  const posIndex = Number(pos);
+  console.log(chalk.gray(`  Current: ${getFlatKey(layer, posIndex)}`));
+
+  let code = presetCode;
+  if (!code) {
+    const answer = await inquirer.prompt([
+      {
+        type: 'input',
+        name: 'code',
+        message: 'New keycode (e.g. KC_A, MO(1), MACRO(M0)):',
+        validate: (v: string) => isValidKeycode(v.trim()) || 'Not a recognized keycode',
+      },
+    ]);
+    code = answer.code.trim();
+  }
+
+  setFlatKey(layer, posIndex, code!);
+  console.log(chalk.green(`  ✓ Layer ${layerIndex} position ${posIndex} set to ${code}`));
+}
+
+/**
+ * Interactive per-key editor: pick a layer, see its real shape, change one key at a time.
+ */
+async function editKeysMenu(keymap: Keymap): Promise<void> {
+  let editing = true;
+  while (editing) {
+    const { action } = await inquirer.prompt([
+      {
+        type: 'list',
+        name: 'action',
+        message: 'Keys:',
+        choices: [
+          { name: '✏️  Set a key', value: 'set' },
+          { name: '⬅️  Back', value: 'back' },
+        ],
+      },
+    ]);
+
+    if (action === 'back') {
+      editing = false;
+      break;
+    }
+
+    await setKeyAtPrompt(keymap);
+  }
+}
+
+/**
+ * Interactive macro editor: list/add/remove MacroDefinitions, with an option to
+ * immediately assign a freshly created macro to a key.
+ */
+async function editMacrosMenu(keymap: Keymap): Promise<void> {
+  if (!keymap.macros) keymap.macros = [];
+
+  let editing = true;
+  while (editing) {
+    console.log(chalk.cyan('\n  Macros:'));
+    if (keymap.macros.length === 0) {
+      console.log(chalk.gray('    (none yet)'));
+    } else {
+      keymap.macros.forEach((m) => {
+        const preview = m.type === 'text' ? m.text : (m.sequence || []).join(' ');
+        console.log(chalk.white(`    ${m.id}: ${m.name} [${m.type}] → ${preview}`));
+      });
+    }
+
+    const { action } = await inquirer.prompt([
+      {
+        type: 'list',
+        name: 'action',
+        message: 'Macros:',
+        choices: [
+          { name: '➕ Add macro', value: 'add' },
+          { name: '🗑️  Remove macro', value: 'remove' },
+          { name: '⬅️  Back', value: 'back' },
+        ],
+      },
+    ]);
+
+    if (action === 'back') {
+      editing = false;
+      break;
+    }
+
+    if (action === 'add') {
+      const nextId = `M${keymap.macros.length}`;
+      const { id, macroName, type } = await inquirer.prompt([
+        { type: 'input', name: 'id', message: 'Macro id:', default: nextId },
+        { type: 'input', name: 'macroName', message: 'Macro name:' },
+        {
+          type: 'list',
+          name: 'type',
+          message: 'Type:',
+          choices: [
+            { name: 'Send text (SEND_STRING)', value: 'text' },
+            { name: 'Tap sequence (keycodes)', value: 'tap-sequence' },
+          ],
+        },
+      ]);
+
+      const macro: MacroDefinition = { id, name: macroName, type };
+      if (type === 'text') {
+        const { text } = await inquirer.prompt([{ type: 'input', name: 'text', message: 'Text to send:' }]);
+        macro.text = text;
+      } else {
+        const { seq } = await inquirer.prompt([
+          { type: 'input', name: 'seq', message: 'Keycodes separated by spaces (e.g. KC_H KC_I):' },
+        ]);
+        macro.sequence = (seq as string).split(/\s+/).filter(Boolean);
+      }
+
+      keymap.macros.push(macro);
+      console.log(chalk.green(`  ✓ Macro "${macro.id}" added`));
+
+      const { assign } = await inquirer.prompt([
+        { type: 'confirm', name: 'assign', message: 'Assign this macro to a key now?', default: false },
+      ]);
+      if (assign) {
+        await setKeyAtPrompt(keymap, `MACRO(${macro.id})`);
+      }
+    } else if (action === 'remove') {
+      if (keymap.macros.length === 0) {
+        console.log(chalk.yellow('  No macros to remove.'));
+        continue;
+      }
+      const { id }: { id: string } = await inquirer.prompt([
+        {
+          type: 'list',
+          name: 'id',
+          message: 'Remove which macro?',
+          choices: keymap.macros.map((m) => ({ name: `${m.id}: ${m.name}`, value: m.id })),
+        },
+      ]);
+      keymap.macros = keymap.macros.filter((m) => m.id !== id);
+      console.log(chalk.green(`  ✓ Macro "${id}" removed`));
+    }
+  }
+}
+
+/**
+ * Interactive combo editor: list/add/remove ComboDefinitions. When adding, the base
+ * layer's real shape is shown so key positions can be referenced by number.
+ */
+async function editCombosMenu(keymap: Keymap): Promise<void> {
+  if (!keymap.combos) keymap.combos = [];
+
+  let editing = true;
+  while (editing) {
+    console.log(chalk.cyan('\n  Combos:'));
+    if (keymap.combos.length === 0) {
+      console.log(chalk.gray('    (none yet)'));
+    } else {
+      keymap.combos.forEach((c, i) => {
+        console.log(chalk.white(`    ${i}: ${c.name} [${c.keys.join(' + ')}] → ${c.output}`));
+      });
+    }
+
+    const { action } = await inquirer.prompt([
+      {
+        type: 'list',
+        name: 'action',
+        message: 'Combos:',
+        choices: [
+          { name: '➕ Add combo', value: 'add' },
+          { name: '🗑️  Remove combo', value: 'remove' },
+          { name: '⬅️  Back', value: 'back' },
+        ],
+      },
+    ]);
+
+    if (action === 'back') {
+      editing = false;
+      break;
+    }
+
+    if (action === 'add') {
+      const layerIndex = await promptLayerIndex(keymap, 'Pick keys from which layer?');
+      const layer = keymap.layers[layerIndex];
+      console.log(renderLayerShape(layer, { format: (label) => chalk.white(label) }));
+
+      const { comboName, keysInput, output } = await inquirer.prompt([
+        { type: 'input', name: 'comboName', message: 'Combo name:' },
+        {
+          type: 'input',
+          name: 'keysInput',
+          message: 'Positions or keycodes to combine, separated by spaces (e.g. "12 13" or "KC_J KC_K"):',
+        },
+        {
+          type: 'input',
+          name: 'output',
+          message: 'Output keycode:',
+          validate: (v: string) => isValidKeycode(v.trim()) || 'Not a recognized keycode',
+        },
+      ]);
+
+      const keys = (keysInput as string)
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((token: string) => (/^\d+$/.test(token) ? getFlatKey(layer, Number(token)) || token : token));
+
+      if (keys.length < 2) {
+        console.log(chalk.red('  A combo needs at least 2 keys.'));
+        continue;
+      }
+
+      keymap.combos.push({ name: comboName, keys, output: (output as string).trim() });
+      console.log(chalk.green(`  ✓ Combo "${comboName}" added`));
+    } else if (action === 'remove') {
+      if (keymap.combos.length === 0) {
+        console.log(chalk.yellow('  No combos to remove.'));
+        continue;
+      }
+      const { index } = await inquirer.prompt([
+        {
+          type: 'list',
+          name: 'index',
+          message: 'Remove which combo?',
+          choices: keymap.combos.map((c, i) => ({ name: `${i}: ${c.name}`, value: i })),
+        },
+      ]);
+      keymap.combos!.splice(index, 1);
+      console.log(chalk.green('  ✓ Combo removed'));
+    }
+  }
+}
+
+/**
  * Show keymap summary in a box
  */
 function showKeymapSummary(keymap: Keymap): void {
@@ -480,6 +776,320 @@ function showKeymapSummary(keymap: Keymap): void {
     borderStyle: 'round',
     borderColor: 'cyan',
   }));
+}
+
+/**
+ * Non-interactive counterparts to the editor menus (`editKeysMenu`/`editMacrosMenu`/
+ * `editCombosMenu`), so a script or an AI agent can change a keymap in one call
+ * instead of driving the inquirer prompts.
+ */
+
+async function loadOrFail(name: string): Promise<Keymap | null> {
+  if (!(await profileManager.exists(name))) {
+    console.error(chalk.red(`Keymap "${name}" not found`));
+    process.exitCode = 1;
+    return null;
+  }
+  return profileManager.load(name);
+}
+
+async function saveOrReportErrors(keymap: Keymap): Promise<boolean> {
+  const validation = validator.validate(keymap);
+  if (!validation.valid) {
+    console.error(chalk.red('Keymap is invalid:'));
+    validation.errors.forEach((error) => console.error(chalk.red(`  • ${error}`)));
+    process.exitCode = 1;
+    return false;
+  }
+  await profileManager.save(keymap);
+  return true;
+}
+
+export async function setKeyCommand(
+  name: string,
+  options: { layer?: string; pos?: string; code?: string }
+): Promise<void> {
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
+  const layerIndex = Number(options.layer ?? 0);
+  const pos = Number(options.pos);
+  const code = (options.code || '').trim();
+
+  if (!Number.isInteger(layerIndex) || layerIndex < 0 || layerIndex >= keymap.layers.length) {
+    console.error(chalk.red(`Invalid --layer (expected 0-${keymap.layers.length - 1})`));
+    process.exitCode = 1;
+    return;
+  }
+  if (!Number.isInteger(pos) || pos < 0 || pos > 41) {
+    console.error(chalk.red('Invalid --pos (expected 0-41)'));
+    process.exitCode = 1;
+    return;
+  }
+  if (!isValidKeycode(code)) {
+    console.error(chalk.red(`Invalid --code "${code}"`));
+    process.exitCode = 1;
+    return;
+  }
+
+  setFlatKey(keymap.layers[layerIndex], pos, code);
+  if (await saveOrReportErrors(keymap)) {
+    console.log(chalk.green(`✓ ${name}: layer ${layerIndex} position ${pos} set to ${code}`));
+  }
+}
+
+export async function macroAddCommand(
+  name: string,
+  options: { id?: string; name?: string; text?: string; tap?: string }
+): Promise<void> {
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
+  if (!options.id) {
+    console.error(chalk.red('--id is required'));
+    process.exitCode = 1;
+    return;
+  }
+  if (!options.text && !options.tap) {
+    console.error(chalk.red('Provide either --text or --tap'));
+    process.exitCode = 1;
+    return;
+  }
+
+  const macro: MacroDefinition = options.text
+    ? { id: options.id, name: options.name || options.id, type: 'text', text: options.text }
+    : {
+        id: options.id,
+        name: options.name || options.id,
+        type: 'tap-sequence',
+        sequence: (options.tap || '').split(/\s+/).filter(Boolean),
+      };
+
+  keymap.macros = [...(keymap.macros || []).filter((m) => m.id !== macro.id), macro];
+  if (await saveOrReportErrors(keymap)) {
+    console.log(chalk.green(`✓ ${name}: macro "${macro.id}" saved`));
+  }
+}
+
+export async function macroListCommand(name: string, options: { json?: boolean }): Promise<void> {
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
+  const macros = keymap.macros || [];
+  if (options.json) {
+    console.log(JSON.stringify(macros, null, 2));
+    return;
+  }
+
+  if (macros.length === 0) {
+    console.log(chalk.gray('No macros defined.'));
+    return;
+  }
+  macros.forEach((m) => {
+    const preview = m.type === 'text' ? m.text : (m.sequence || []).join(' ');
+    console.log(chalk.white(`${m.id}: ${m.name} [${m.type}] → ${preview}`));
+  });
+}
+
+export async function macroRemoveCommand(name: string, id: string): Promise<void> {
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
+  const before = (keymap.macros || []).length;
+  keymap.macros = (keymap.macros || []).filter((m) => m.id !== id);
+  if (keymap.macros.length === before) {
+    console.error(chalk.red(`Macro "${id}" not found`));
+    process.exitCode = 1;
+    return;
+  }
+
+  if (await saveOrReportErrors(keymap)) {
+    console.log(chalk.green(`✓ ${name}: macro "${id}" removed`));
+  }
+}
+
+export async function comboAddCommand(
+  name: string,
+  options: { name?: string; keys?: string; output?: string; term?: string }
+): Promise<void> {
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
+  const keys = (options.keys || '').split(',').map((k) => k.trim()).filter(Boolean);
+  const output = (options.output || '').trim();
+
+  if (keys.length < 2) {
+    console.error(chalk.red('--keys must list at least 2 comma-separated keycodes'));
+    process.exitCode = 1;
+    return;
+  }
+  if (!output) {
+    console.error(chalk.red('--output is required'));
+    process.exitCode = 1;
+    return;
+  }
+
+  const combo: ComboDefinition = {
+    name: options.name || keys.join('+'),
+    keys,
+    output,
+    ...(options.term ? { term: Number(options.term) } : {}),
+  };
+
+  keymap.combos = [...(keymap.combos || []), combo];
+  if (await saveOrReportErrors(keymap)) {
+    console.log(chalk.green(`✓ ${name}: combo "${combo.name}" added`));
+  }
+}
+
+export async function comboListCommand(name: string, options: { json?: boolean }): Promise<void> {
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
+  const combos = keymap.combos || [];
+  if (options.json) {
+    console.log(JSON.stringify(combos, null, 2));
+    return;
+  }
+
+  if (combos.length === 0) {
+    console.log(chalk.gray('No combos defined.'));
+    return;
+  }
+  combos.forEach((c, i) => {
+    console.log(chalk.white(`${i}: ${c.name} [${c.keys.join(' + ')}] → ${c.output}`));
+  });
+}
+
+export async function comboRemoveCommand(name: string, index: string): Promise<void> {
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
+  const i = Number(index);
+  const combos = keymap.combos || [];
+  if (!Number.isInteger(i) || i < 0 || i >= combos.length) {
+    console.error(chalk.red(`Invalid combo index "${index}" (expected 0-${combos.length - 1})`));
+    process.exitCode = 1;
+    return;
+  }
+
+  const removed = combos[i];
+  keymap.combos = combos.filter((_, idx) => idx !== i);
+  if (await saveOrReportErrors(keymap)) {
+    console.log(chalk.green(`✓ ${name}: combo "${removed.name}" removed`));
+  }
+}
+
+/**
+ * Resolve a "mode" name for `keymap compose`: an existing profile first, falling
+ * back to a template so modes can be composed directly without a `keymap create` step.
+ */
+async function resolveModeSource(label: string): Promise<Keymap> {
+  if (await profileManager.exists(label)) {
+    return profileManager.load(label);
+  }
+
+  const templatePath = path.join(process.cwd(), 'templates', `${label}.json`);
+  try {
+    const data = await fs.readFile(templatePath, 'utf-8');
+    return JSON.parse(data);
+  } catch {
+    throw new Error(`Mode "${label}" not found as a profile or a template`);
+  }
+}
+
+/**
+ * Combine several modes (profiles or templates) into a single keymap: all their
+ * layers concatenated, plus a mode-selector layer reachable from every mode's Base
+ * layer (hold the thumb key that used to be at --key-pos, tap 1/2/3... to jump).
+ * No reflash needed to switch modes once this composed keymap is installed.
+ */
+export async function composeKeymapCommand(
+  name: string,
+  options: { modes?: string; keyPos?: string; liveSwitch?: boolean }
+): Promise<void> {
+  const labels = (options.modes || '').split(',').map((l) => l.trim()).filter(Boolean);
+  if (labels.length === 0) {
+    console.error(chalk.red('--modes is required, e.g. --modes fullstack,designer,pixel-art'));
+    process.exitCode = 1;
+    return;
+  }
+
+  const selectorKeyPos = options.keyPos !== undefined ? Number(options.keyPos) : undefined;
+  if (selectorKeyPos !== undefined && (!Number.isInteger(selectorKeyPos) || selectorKeyPos < 0 || selectorKeyPos > 41)) {
+    console.error(chalk.red('--key-pos must be a number between 0 and 41'));
+    process.exitCode = 1;
+    return;
+  }
+
+  try {
+    const sources = await Promise.all(
+      labels.map(async (label) => ({ label, keymap: await resolveModeSource(label) }))
+    );
+
+    const liveSwitch = options.liveSwitch !== false;
+    const { keymap, modeStarts, selectorLayerIndex, overwrittenKeys } = composeKeymaps(name, sources, {
+      selectorKeyPos,
+      liveSwitch,
+    });
+
+    const validation = validator.validate(keymap);
+    if (!validation.valid) {
+      console.error(chalk.red('Composed keymap is invalid:'));
+      validation.errors.forEach((error) => console.error(chalk.red(`  • ${error}`)));
+      process.exitCode = 1;
+      return;
+    }
+
+    await profileManager.save(keymap);
+
+    console.log(chalk.green(`✓ ${name}: ${labels.length} modos combinados en ${keymap.layers.length} capas`));
+    sources.forEach(({ label }, i) => {
+      const start = modeStarts[i];
+      const end = (modeStarts[i + 1] ?? selectorLayerIndex) - 1;
+      const range = start === end ? `capa ${start}` : `capas ${start}-${end}`;
+      console.log(chalk.gray(`  ${i + 1}. ${label} (${range}) → hold + ${i + 1} para activar`));
+    });
+    console.log(chalk.gray(`  Selector de modos: capa ${selectorLayerIndex}`));
+    overwrittenKeys.forEach(({ label, layerIndex, pos, previousCode }) => {
+      console.log(chalk.yellow(`  ⚠ ${label} (capa ${layerIndex}): posición ${pos} pasó de "${previousCode}" a activar el selector`));
+    });
+    if (liveSwitch) {
+      console.log(chalk.gray(`  ✓ Live-switch habilitado (RAW_ENABLE): "corne keymap switch-mode ${name} <modo>" además de la tecla`));
+    }
+  } catch (error) {
+    console.error(chalk.red((error as Error).message));
+    process.exitCode = 1;
+  }
+}
+
+/**
+ * Switch a composed keymap's active mode from the terminal, over Raw HID, without
+ * touching the keyboard or reflashing. `<mode>` is either a label from the profile's
+ * `config.composedModes` (set by `keymap compose`) or a raw layer number.
+ */
+export async function switchModeCommand(name: string, mode: string): Promise<void> {
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
+  const modes = keymap.config?.composedModes ?? [];
+  const byLabel = modes.find((m) => m.label.toLowerCase() === mode.toLowerCase());
+  const layer = byLabel ? byLabel.layer : Number(mode);
+
+  if (!Number.isInteger(layer) || layer < 0) {
+    const known = modes.map((m) => m.label).join(', ') || '(ninguno registrado)';
+    console.error(chalk.red(`Modo "${mode}" no reconocido. Modos disponibles: ${known}. También se acepta un número de capa.`));
+    process.exitCode = 1;
+    return;
+  }
+
+  const result = switchLayer(layer);
+  if (result.ok) {
+    console.log(chalk.green(`✓ ${result.message}`));
+  } else {
+    console.error(chalk.red(`✗ ${result.message}`));
+    process.exitCode = 1;
+  }
 }
 
 /**
@@ -511,6 +1121,7 @@ export function registerKeymapCommands(program: Command): void {
     .command('show <name>')
     .alias('info')
     .description('Show keymap details')
+    .option('--json', 'Print the raw keymap JSON (no colors/spinners) for scripts and agents')
     .action(showKeymapCommand);
 
   keymap
@@ -541,6 +1152,71 @@ export function registerKeymapCommands(program: Command): void {
     .description('Copy latest UF2 to keyboard in bootloader mode')
     .option('-k, --keyboard <name>', 'Keyboard name', 'crkbd')
     .action(flashKeymapCommand);
+
+  keymap
+    .command('set-key <name>')
+    .description('Set a single key non-interactively (agent/script friendly)')
+    .requiredOption('-p, --pos <0-41>', 'Flat key position, see `keymap preview`')
+    .requiredOption('-c, --code <keycode>', 'New keycode, e.g. KC_A, MO(1), MACRO(M0)')
+    .option('-l, --layer <number>', 'Layer index', '0')
+    .action(setKeyCommand);
+
+  const macro = keymap.command('macro').description('Manage keymap macros');
+
+  macro
+    .command('add <name>')
+    .description('Add or replace a macro')
+    .requiredOption('--id <id>', 'Macro id, e.g. M0 (referenced as MACRO(M0) on a key)')
+    .option('--name <name>', 'Human-readable macro name')
+    .option('--text <text>', 'Text to send (SEND_STRING)')
+    .option('--tap <keycodes>', 'Space-separated keycodes to tap in sequence')
+    .action(macroAddCommand);
+
+  macro
+    .command('list <name>')
+    .description('List macros defined in a keymap')
+    .option('--json', 'Print raw JSON')
+    .action(macroListCommand);
+
+  macro
+    .command('remove <name> <id>')
+    .description('Remove a macro by id')
+    .action(macroRemoveCommand);
+
+  const combo = keymap.command('combo').description('Manage keymap combos');
+
+  combo
+    .command('add <name>')
+    .description('Add a combo (N keys pressed together -> one keycode)')
+    .requiredOption('--keys <keycodes>', 'Comma-separated keycodes that must be held together')
+    .requiredOption('--output <keycode>', 'Resulting keycode')
+    .option('--name <name>', 'Human-readable combo name')
+    .option('--term <ms>', 'COMBO_TERM override in ms')
+    .action(comboAddCommand);
+
+  combo
+    .command('list <name>')
+    .description('List combos defined in a keymap')
+    .option('--json', 'Print raw JSON')
+    .action(comboListCommand);
+
+  combo
+    .command('remove <name> <index>')
+    .description('Remove a combo by its list index')
+    .action(comboRemoveCommand);
+
+  keymap
+    .command('compose <name>')
+    .description('Combine several modes (profiles or templates) into one keymap with a mode-selector layer, no reflash needed to switch')
+    .requiredOption('-m, --modes <list>', 'Comma-separated profile/template names, in order, e.g. fullstack,designer,pixel-art')
+    .option('-k, --key-pos <0-41>', 'Thumb position that opens the mode selector on each mode\'s Base layer (default 36)')
+    .option('--no-live-switch', 'Do not enable Raw HID (RAW_ENABLE) for `keymap switch-mode`; mode switching stays keyboard-only')
+    .action(composeKeymapCommand);
+
+  keymap
+    .command('switch-mode <name> <mode>')
+    .description('Switch a composed keymap\'s active mode from the terminal over Raw HID, without touching the keyboard or reflashing')
+    .action(switchModeCommand);
 }
 
 async function flashKeymapCommand(options: { keyboard?: string }): Promise<void> {
@@ -629,52 +1305,7 @@ async function previewKeymapCommand(name: string, options: { layer?: string }): 
     const layer = keymap.layers[layerIndex];
     console.log(chalk.yellow(`\n  Layer ${layerIndex}: ${layer.name}\n`));
 
-    const rows = layer.keys;
-
-    const keyWidth = 8;
-    const gap = 2;
-
-    console.log(chalk.gray('    ┌' + '─'.repeat(12) + '┬'.repeat(5) + '┐'.padStart(38) + '┌' + '─'.repeat(12) + '┬'.repeat(5) + '┐'));
-
-    for (let r = 0; r < rows.length; r++) {
-      const row = rows[r];
-      let leftRow = '';
-      let rightRow = '';
-
-      if (r < 3) {
-        const left = row.slice(0, 6);
-        const right = row.slice(6, 12);
-
-        leftRow = left.map(k => {
-          const short = k.replace('KC_', '').substring(0, 6);
-          return short.padEnd(keyWidth);
-        }).join(' '.repeat(gap));
-
-        rightRow = right.map(k => {
-          const short = k.replace('KC_', '').substring(0, 6);
-          return short.padEnd(keyWidth);
-        }).join(' '.repeat(gap));
-      } else {
-        const thumbs = row;
-        const left = thumbs.slice(0, 3);
-        const right = thumbs.slice(3, 6);
-
-        leftRow = left.map(k => {
-          const short = k.replace('KC_', '').replace(/\(.*\)/, '').substring(0, 6);
-          return short.padEnd(keyWidth);
-        }).join(' '.repeat(gap));
-
-        rightRow = right.map(k => {
-          const short = k.replace('KC_', '').replace(/\(.*\)/, '').substring(0, 6);
-          return short.padEnd(keyWidth);
-        }).join(' '.repeat(gap));
-      }
-
-      const rowNum = (r + 1).toString().padStart(2);
-      console.log(`  ${chalk.gray(rowNum)} │ ${chalk.white(leftRow)} │ ${chalk.gray('').padStart(10)} │ ${chalk.white(rightRow)} │`);
-    }
-
-    console.log(chalk.gray('    └' + '─'.repeat(12) + '┴'.repeat(5) + '┘'.padStart(38) + '└' + '─'.repeat(12) + '┴'.repeat(5) + '┘'));
+    console.log(renderLayerShape(layer, { format: (label) => chalk.white(label) }));
 
     if (keymap.layers.length > 1) {
       console.log(chalk.cyan('\n  Other layers:'));
@@ -772,17 +1403,22 @@ async function installKeymapCommand(name: string, options: {
     console.log(chalk.green(`✓ Keymap copied to ${keymapPath}`));
 
     const viaEnabled = await resolveViaConfig(keymap, isVia, options.yes);
+    const rulesMkLines: string[] = [];
     if (viaEnabled) {
-      const rulesMk = [
-        'VIA_ENABLE = yes',
-        'LTO_ENABLE = yes',
-        'VIA_INSECURE = yes',
-        '',
-      ].join('\n');
-      const rulesPath = path.join(keymapDir, 'rules.mk');
-      await fs.writeFile(rulesPath, rulesMk);
+      rulesMkLines.push('VIA_ENABLE = yes', 'LTO_ENABLE = yes', 'VIA_INSECURE = yes');
+    }
+    rulesMkLines.push(...keymapGenerator.getRequiredRulesMk(keymap));
 
-      console.log(chalk.green(`✓ VIA enabled (caniusevia.com): rules.mk`));
+    if (rulesMkLines.length > 0) {
+      const rulesPath = path.join(keymapDir, 'rules.mk');
+      await fs.writeFile(rulesPath, rulesMkLines.join('\n') + '\n');
+
+      if (viaEnabled) {
+        console.log(chalk.green(`✓ VIA enabled (caniusevia.com): rules.mk`));
+      }
+      if (keymap.combos && keymap.combos.length > 0) {
+        console.log(chalk.green(`✓ Combos enabled (${keymap.combos.length}): rules.mk`));
+      }
     }
 
     const compileCmd = ['qmk', 'compile', '-kb', keyboard, '-km', name];

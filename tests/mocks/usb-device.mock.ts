@@ -7,6 +7,8 @@ export interface MockHIDDeviceInfo {
   product?: string;
   serialNumber?: string;
   path?: string;
+  usagePage?: number;
+  usage?: number;
 }
 
 export class MockHIDDevice {

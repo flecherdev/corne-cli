@@ -23,11 +23,37 @@ export interface Keymap {
   keyboard?: KeyboardInfo;
   layers: Layer[];
   config?: KeymapConfig;
+  macros?: MacroDefinition[];
+  combos?: ComboDefinition[];
 }
 
 export interface ViaConfig {
   enabled: boolean;
   protocolVersion?: number;
+}
+
+export interface MacroDefinition {
+  id: string;                  // "M0", "M1"... referenced from a key as MACRO(M0)
+  name: string;
+  type: 'text' | 'tap-sequence';
+  text?: string;                // sent via SEND_STRING when type === 'text'
+  sequence?: string[];          // keycodes tapped in order when type === 'tap-sequence'
+}
+
+export interface ComboDefinition {
+  name: string;
+  keys: string[];    // 2+ keycodes that must be held together (QMK combos match by keycode, not position)
+  output: string;     // resulting keycode
+  term?: number;       // COMBO_TERM override in ms
+}
+
+export interface LiveSwitchConfig {
+  enabled: boolean;
+}
+
+export interface ComposedModeEntry {
+  label: string;
+  layer: number;
 }
 
 export interface KeymapConfig {
@@ -38,6 +64,8 @@ export interface KeymapConfig {
   oledConfig?: OLEDConfig;
   layoutMacro?: string;  // e.g., LAYOUT_split_3x6_3, LAYOUT_ortholinear_4x12, etc.
   via?: ViaConfig;
+  liveSwitch?: LiveSwitchConfig;        // Raw HID: switch composed modes from the CLI without reflashing
+  composedModes?: ComposedModeEntry[];  // set by composeKeymaps(); label -> starting layer index
 }
 
 export interface OLEDConfig {

@@ -18,6 +18,7 @@ declare module 'node-hid' {
     constructor(vid: number, pid: number);
     close(): void;
     read(callback: (err: any, data: Buffer) => void): void;
+    readTimeout(timeOut: number): number[];
     write(values: number[] | Buffer): number;
     getFeatureReport(reportId: number, reportLength: number): number[];
     sendFeatureReport(data: number[] | Buffer): number;
