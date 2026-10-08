@@ -280,6 +280,14 @@ Ver: [Guía Completa de Optimización](../../docs/TOKEN_OPTIMIZATION.md)
 
 **Ubicación**: `.github/skills/npm-publish.skill.md`
 
+**Seguridad de dependencias / supply-chain**: activalo ante un aviso de cuarentena
+de npm, un hallazgo de `npm audit`, o una alerta de Dependabot/GHSA
+- Qué hacer con versiones en cuarentena, cómo triar una vulnerabilidad real vs.
+  ruido de dependencias de desarrollo, y qué dependencias de corne-cli son
+  realmente críticas (`sharp`, `node-hid`)
+
+**Ubicación**: `.agents/skills/security-supply-chain/SKILL.md`
+
 ## 🎓 Mejores Prácticas
 
 1. **Usa el agente correcto** - Cada agente tiene su especialidad
