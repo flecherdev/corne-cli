@@ -404,6 +404,30 @@ describe('KeymapGenerator', () => {
       expect(result).not.toContain('KC_NO');
     });
 
+    it('should pass through home row mod-tap keycodes like LGUI_T(KC_A) instead of dropping them to KC_NO', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [
+          {
+            name: 'Base',
+            keys: [
+              ['KC_TAB', 'KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_BSPC'],
+              ['LGUI_T(KC_A)', 'LALT_T(KC_S)', 'LCTL_T(KC_D)', 'LSFT_T(KC_F)', 'KC_G', 'KC_H', 'RSFT_T(KC_J)', 'RCTL_T(KC_K)', 'RALT_T(KC_L)', 'RGUI_T(KC_SCLN)', 'KC_QUOT', 'KC_Z'],
+              ['KC_X', 'KC_C', 'KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_ESC', 'KC_TAB', 'KC_BSPC'],
+              ['KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_ENT', 'KC_RALT', 'KC_RGUI']
+            ]
+          }
+        ]
+      };
+
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+
+      ['LGUI_T(KC_A)', 'LALT_T(KC_S)', 'LCTL_T(KC_D)', 'LSFT_T(KC_F)', 'RSFT_T(KC_J)', 'RCTL_T(KC_K)', 'RALT_T(KC_L)', 'RGUI_T(KC_SCLN)'].forEach((code) => {
+        expect(result).toContain(code);
+      });
+      expect(result).not.toContain('KC_NO');
+    });
+
     it('should handle layer-switching keycodes beyond the hardcoded 1-5 range', () => {
       const keymap: Keymap = {
         name: 'test',
@@ -571,6 +595,27 @@ describe('KeymapGenerator', () => {
       const keymap: Keymap = { name: 'test', layers: [SIMPLE_LAYER] };
 
       expect(generator.getRequiredRulesMk(keymap)).toEqual([]);
+    });
+  });
+
+  describe('getConfigH', () => {
+    it('should emit TAPPING_TERM and PERMISSIVE_HOLD when configured (home row mods)', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        config: { tappingTerm: 170, permissiveHold: true },
+      };
+
+      const configH = generator.getConfigH(keymap);
+
+      expect(configH).toContain('#define TAPPING_TERM 170');
+      expect(configH).toContain('#define PERMISSIVE_HOLD');
+    });
+
+    it('should return null when no tapping/hold config is set', () => {
+      const keymap: Keymap = { name: 'test', layers: [SIMPLE_LAYER] };
+
+      expect(generator.getConfigH(keymap)).toBeNull();
     });
   });
 

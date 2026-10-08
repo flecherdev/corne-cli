@@ -1,31 +1,24 @@
 # Templates
 
-Templates para el teclado Corne.
+Templates para el teclado Corne. La lista completa, con descripción y capas de
+cada uno, está siempre actualizada vía:
 
-## Disponibles
+```bash
+corne-cli templates:list
+```
 
-| Template | Descripción |
-|----------|-------------|
-| `minimal` | Layout básico mínimo - punto de partida |
-| `qwerty` | QWERTY estándar con capas de función y navegación |
-| `programmer` | Optimizado para programación - símbolos, números, navegación rápida |
-| `designer` | Para diseño - herramientas creativas, RGB, navegación |
-| `audio` | Para producción de audio - controles de medios, shortcuts DAW |
-| `gamer` | Gaming - WASD, macros, cambio rápido de perfiles |
-| `writer` | Escritura - acentos, navegación, funciones |
+(no se duplica acá para no quedar desactualizado — ver `dev.json` para el template
+pensado específicamente para programar/escribir rápido, con home row mods).
 
 ## Uso
 
 ```bash
-# Listar templates
-corne-cli templates:list
+# Crear keymap desde template (sin --template, pregunta interactivamente)
+corne-cli keymap create mi-layout --template dev
 
-# Crear keymap desde template
-corne-cli keymap:create mi-layout --template programmer
+# Aplicar y generar archivos de ejemplo
+corne-cli templates:apply dev --target ./mi-keymap
 
-# Aplicar y generar archivos
-corne-cli templates:apply programmer --target ./mi-keymap
-
-# Compilar
-corne-cli compile --keymap mi-layout --output keymap.c
+# Instalar (genera keymap.c/config.h, compila y flashea)
+corne-cli keymap install mi-layout
 ```

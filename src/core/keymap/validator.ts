@@ -24,13 +24,15 @@ const VALID_KEYCODES = new Set([
   'KC_SCLN', 'KC_QUOT', 'KC_GRV', 'KC_COMM', 'KC_DOT', 'KC_SLSH',
   'KC_TILD', 'KC_EXLM', 'KC_AT', 'KC_HASH', 'KC_DLR', 'KC_PERC',
   'KC_CIRC', 'KC_AMPR', 'KC_ASTR', 'KC_LPRN', 'KC_RPRN',
+  'KC_LCBR', 'KC_RCBR', 'KC_PIPE', 'KC_UNDS', 'KC_PLUS',
+  'KC_COLN', 'KC_QUES',
 
   // Function keys
   'KC_F1', 'KC_F2', 'KC_F3', 'KC_F4', 'KC_F5', 'KC_F6',
   'KC_F7', 'KC_F8', 'KC_F9', 'KC_F10', 'KC_F11', 'KC_F12',
 
   // Navigation
-  'KC_UP', 'KC_DOWN', 'KC_LEFT', 'KC_RIGHT',
+  'KC_UP', 'KC_DOWN', 'KC_LEFT', 'KC_RIGHT', 'KC_RGHT',
   'KC_HOME', 'KC_END', 'KC_PGUP', 'KC_PGDN',
   'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_INS',
 

@@ -62,6 +62,29 @@ LSFT(LCTL(KC_Z))        # Ctrl+Shift+Z (un nivel de anidado, dos modificadores)
 
 Se puede usar en cualquier `--code` o directamente en el JSON del perfil.
 
+## Home row mods (Ctrl/Alt/Gui/Shift sin levantar las manos del home row)
+
+Sintaxis "mod-tap": tocar la tecla envía la letra normal, mantenerla presionada la
+convierte en modificador. El template `dev` ya la usa en A/S/D/F y J/K/L/; (orden
+GACS mirror: Gui, Alt, Ctrl, Shift de afuera hacia adentro):
+
+```
+LGUI_T(KC_A)   # tap → A, hold → Gui
+LALT_T(KC_S)   # tap → S, hold → Alt
+LCTL_T(KC_D)   # tap → D, hold → Ctrl
+LSFT_T(KC_F)   # tap → F, hold → Shift
+```
+
+Para que no "tipee mal" en rolls rápidos, el perfil necesita `config.tappingTerm`
+(ms antes de que una tecla mantenida cuente como modificador; 170-200 es un buen
+punto de partida) y `config.permissiveHold: true` — `keymap install` ahora genera
+un `config.h` con `#define TAPPING_TERM`/`#define PERMISSIVE_HOLD` a partir de esos
+dos campos. Si no los ves en el `config.h` generado, revisá que estén seteados en
+el JSON del perfil.
+
+No uses mod-tap para `KC_ESC`: en Vim esa tecla necesita responder al instante, y
+el pequeño delay del tap-hold se nota. El template `dev` la deja como tecla plana.
+
 ## Templates disponibles
 
 | Template | Pensado para |
@@ -69,7 +92,7 @@ Se puede usar en cualquier `--code` o directamente en el JSON del perfil.
 | `qwerty` | QWERTY completo, capas de números/símbolos y navegación |
 | `colemak` | Colemak con capas LOWER/RAISE/ADJUST |
 | `minimal` | Punto de partida de una sola capa |
-| `programmer` / `developer` | Símbolos de código, F-keys, navegación de IDE |
+| `dev` | Código y prosa rápidos: home row mods (Ctrl/Alt/Gui/Shift en A/S/D/F y J/K/L/;), Esc dedicado para Vim, símbolos + flechas estilo hjkl, F-keys para VS Code |
 | `fullstack` | VS Code (paleta, multi-cursor, panel de git), devtools del navegador, y **macros de git** (`git status`, `git add -A`, `git commit -m "`, etc.) |
 | `designer` | Photoshop/Illustrator: selección de herramientas (V/M/L/W/C/B/E/G/T/P/Z), transformar, capas |
 | `pixel-art` | Aseprite: herramientas de dibujo, animación (frames, onion skin), flip |

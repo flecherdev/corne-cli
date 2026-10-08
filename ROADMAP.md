@@ -19,7 +19,29 @@ an older draft of this file said otherwise.
 
 ### Keymap management
 - JSON profile system (`keymap create/list/edit/show/delete`) with validation
-  (`KeymapValidator`) and 15 starter templates (`templates/*.json`).
+  (`KeymapValidator`) and 14 starter templates (`templates/*.json`).
+- **Home row mods** (mod-tap: tap for the letter, hold for Ctrl/Alt/Gui/Shift,
+  `LGUI_T(KC_A)`-style) now actually work end to end. They were already accepted by
+  `KeymapValidator.isValidKeycode`, but `KeymapGenerator.normalizeKeycode` had no
+  matching case and silently emitted `KC_NO` (dead key) for every one of them — a
+  real, silent correctness bug with no error or warning, found while building the
+  `dev` template below. Fixed by mirroring the validator's mod-tap regex in the
+  generator. Also added `KeymapGenerator.getConfigH()`, wired into
+  `keymap install`, so `config.tappingTerm`/`config.permissiveHold` (needed for
+  mod-tap to feel good instead of misfiring on fast rolls) actually reach a
+  generated `config.h` — previously those JSON fields were inert, read nowhere.
+  Also filled several missing-but-common keycodes (`KC_LCBR`/`KC_RCBR`/`KC_PIPE`/
+  `KC_UNDS`/`KC_PLUS`/`KC_RGHT`/`KC_COLN`/`KC_QUES`) in both the validator's and the
+  generator's keycode tables — they were accepted as "unknown but not fatal"
+  warnings or silently dropped to `KC_NO` depending on which one you hit.
+- **Consolidated `programmer`+`developer` into one `dev` template.** Both had the
+  same structural bug: their Base layer's "row 0" array held the *Numbers/Symbols*
+  layer's content (grave + digits) instead of the top QWERTY letter row, so Z X C V
+  B N M , . ' were completely absent from Base — not a design tradeoff, a
+  copy-paste bug that made the shipped layout unable to type roughly a third of the
+  alphabet. `dev.json` replaces both from scratch: correct 3-row structure, home row
+  mods, a dedicated (non-mod-tap, so it stays instant for Vim) `KC_ESC`, a
+  Nav/Symbols layer with arrows on the HJKL columns, and F-keys for VS Code.
 - Template picking UX (`src/core/keymap/templates.ts`): `templates:list` shows each
   template's description and layer names instead of bare filenames; `keymap create`
   without `--template` prompts interactively (name + description + a preview of the
@@ -83,16 +105,6 @@ an older draft of this file said otherwise.
 - **Legacy flat docs** — `docs/*.md` written before the `funcional/`/`tecnica/`
   split (OLED, macOS setup, GIF animations, etc.) still live loose at the root of
   `docs/`; migrating them is tracked but not scheduled.
-- **Consolidate `programmer`/`developer`/`fullstack` templates** — `programmer.json`
-  and `developer.json` both target "coding on a Corne" but diverge on real layout
-  decisions (e.g. brackets on the base layer vs. on a symbol layer) and
-  `programmer.json`'s Símbolos layer has a bug: `(`/`)` are duplicated on two
-  different keys instead of using that space for something else. Fixing this means
-  actually redesigning keycodes, which depends on the user's workflow (Vim vs.
-  VS Code vs. terminal-heavy) — blocked until that's decided, not a code-complexity
-  problem. `fullstack.json` is a different thing (built for `keymap compose`, not a
-  standalone layout) and doesn't need to be folded in.
-
 ## Ideas (not committed, no code started)
 
 - RGB/underglow support.

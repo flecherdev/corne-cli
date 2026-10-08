@@ -100,10 +100,18 @@ export class KeymapGenerator {
       ['KC_BSLS', 'KC_BSLS'],
       ['KC_LBRC', 'KC_LBRC'],
       ['KC_RBRC', 'KC_RBRC'],
+      ['KC_LCBR', 'KC_LCBR'],
+      ['KC_RCBR', 'KC_RCBR'],
+      ['KC_PIPE', 'KC_PIPE'],
+      ['KC_UNDS', 'KC_UNDS'],
+      ['KC_PLUS', 'KC_PLUS'],
+      ['KC_COLN', 'KC_COLN'],
+      ['KC_QUES', 'KC_QUES'],
       ['KC_NUHS', 'KC_NUHS'],
       ['KC_NUHS', 'KC_NUHS'],
       ['KC_LEFT', 'KC_LEFT'],
       ['KC_RIGHT', 'KC_RIGHT'],
+      ['KC_RGHT', 'KC_RGHT'],
       ['KC_UP', 'KC_UP'],
       ['KC_DOWN', 'KC_DOWN'],
       ['KC_PGUP', 'KC_PGUP'],
@@ -283,6 +291,24 @@ export class KeymapGenerator {
       lines.push('RAW_ENABLE = yes');
     }
     return lines;
+  }
+
+  /**
+   * config.h content for this keymap, or null if it needs none. Currently only
+   * `config.tappingTerm`/`config.permissiveHold` map to defines — both exist mainly
+   * to make mod-tap keycodes (home row mods: LGUI_T/LALT_T/LCTL_T/LSFT_T/...) behave
+   * well instead of misfiring on fast rolls; QMK's defaults (200ms, no permissive
+   * hold) are usable but not tuned for that. Without this, those config fields in a
+   * profile's JSON were previously inert — never written to any generated file.
+   */
+  getConfigH(keymap: Keymap): string | null {
+    const { tappingTerm, permissiveHold } = keymap.config || {};
+    if (tappingTerm === undefined && !permissiveHold) return null;
+
+    const lines = ['#pragma once', ''];
+    if (tappingTerm !== undefined) lines.push(`#define TAPPING_TERM ${tappingTerm}`);
+    if (permissiveHold) lines.push('#define PERMISSIVE_HOLD');
+    return lines.join('\n') + '\n';
   }
 
   /**
@@ -477,6 +503,13 @@ export class KeymapGenerator {
       return upper;
     }
     if (/^LT\(\d+,\s*KC_[A-Z0-9_]+\)$/.test(upper)) {
+      return upper;
+    }
+
+    // Mod-tap (home row mods): tap for the key, hold for the modifier. Mirrors
+    // KeymapValidator.isValidKeycode's accepted syntax — both must stay in sync.
+    const MOD_TAP = '(?:MT|LCTL_T|LSFT_T|LALT_T|LGUI_T|RCTL_T|RSFT_T|RALT_T|RGUI_T)';
+    if (new RegExp(`^${MOD_TAP}\\([^)]+\\)$`).test(upper)) {
       return upper;
     }
 

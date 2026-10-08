@@ -1450,6 +1450,12 @@ async function installKeymapCommand(name: string, options: {
       }
     }
 
+    const configH = keymapGenerator.getConfigH(keymap);
+    if (configH) {
+      await fs.writeFile(path.join(keymapDir, 'config.h'), configH);
+      console.log(chalk.green('✓ config.h written (tapping term / home row mod tuning)'));
+    }
+
     const compileCmd = ['qmk', 'compile', '-kb', keyboard, '-km', name];
     if (converters.length > 0) {
       compileCmd.push('-e', `CONVERT_TO=${converters[0]}`);

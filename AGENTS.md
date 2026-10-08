@@ -141,6 +141,25 @@ The layout macro is also auto-detected from keyboard name. Custom layouts can ov
 "config": { "layoutMacro": "LAYOUT_split_3x6_3" }
 ```
 
+## Home Row Mods
+
+Mod-tap keycodes (`LGUI_T(KC_A)`, `LALT_T(KC_S)`, `LCTL_T(KC_D)`, `LSFT_T(KC_F)`,
+mirrored `RSFT_T`/`RCTL_T`/`RALT_T`/`RGUI_T`) let a key send a letter on tap and act
+as a modifier on hold — the `dev` template uses this on A/S/D/F and J/K/L/;.
+`KeymapValidator.isValidKeycode` and `KeymapGenerator.normalizeKeycode`
+(`src/core/keymap/generator.ts`) both special-case the same mod-tap regex; if you
+add a new mod-tap variant, update both or the validator will accept a keycode the
+generator silently turns into `KC_NO` (this exact bug shipped silently until the
+`dev` template surfaced it — there's a regression test for it in
+`generator.test.ts`).
+
+For mod-tap to feel right instead of misfiring on fast rolls, set
+`config.tappingTerm` (ms; 170-200 is a reasonable start) and
+`config.permissiveHold: true` on the profile. `KeymapGenerator.getConfigH()` turns
+those into a `config.h` with `#define TAPPING_TERM`/`#define PERMISSIVE_HOLD`, and
+`installKeymapCommand` writes it alongside `keymap.c`. Don't mod-tap `KC_ESC` —
+Vim needs it to respond instantly, and tap-hold's delay is noticeable there.
+
 ## VIA Support
 
 VIA lets you edit keymaps live from [caniusevia.com](https://caniusevia.com) without reflashing.
