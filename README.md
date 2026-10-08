@@ -19,7 +19,8 @@ npx corne-cli --help
 ### Keymap Management
 
 ```bash
-# Create new keymap profile
+# Create new keymap profile (omit --template to pick interactively, with
+# descriptions and a preview of each candidate's Base layer)
 corne-cli keymap create my-layout --template qwerty
 
 # List all profiles
@@ -93,7 +94,7 @@ corne-cli device:wait
 ### Templates
 
 ```bash
-# List templates
+# List templates (name, description and layer names — not just bare filenames)
 corne-cli templates:list
 
 # Apply a template to a new profile

@@ -62,6 +62,18 @@ way as `Layer.keys.flat()`). Both `keymap preview` and the interactive key edito
 render through `renderLayerShape()` so they always show the same thing. Use
 `getFlatKey`/`setFlatKey`/`rowColFromIndex` instead of indexing `layer.keys` by hand.
 
+### Bundled templates
+`src/core/keymap/templates.ts` is the single sanctioned way to read `templates/*.json`
+(`getTemplatesDir`, `listBundledTemplates`, `loadBundledTemplate`) — it resolves the
+path relative to this module (`__dirname`), never `process.cwd()`, so it works the
+same whether you're running from the repo in dev or from a globally-installed
+package run from anywhere. `keymap create`, the `setup` wizard, and `templates:list`
+all go through it; don't re-read the templates directory by hand elsewhere.
+`keymap create <name>` without `--template` now prompts interactively (name +
+description + a preview of the Base layer via `renderLayerShape`) instead of silently
+defaulting to `qwerty`; pass `--template <name>` explicitly to keep it non-interactive
+for scripts/agents.
+
 ## Common Errors
 
 1. **TypeScript strict**: Uses `strict: true` in tsconfig.json

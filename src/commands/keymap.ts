@@ -8,7 +8,7 @@ import fs from 'fs/promises';
 import fsp from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
-import { ProfileManager, KeymapValidator, keymapGenerator, getDefaultLayoutMacro, renderLayerShape, getFlatKey, setFlatKey, isValidKeycode, composeKeymaps, switchLayer } from '../core/keymap';
+import { ProfileManager, KeymapValidator, keymapGenerator, getDefaultLayoutMacro, renderLayerShape, getFlatKey, setFlatKey, isValidKeycode, composeKeymaps, switchLayer, listBundledTemplates, loadBundledTemplate } from '../core/keymap';
 import { findBootloaderVolume } from '../core/bootloader/volume';
 import type { Keymap, OLEDConfig, ConverterType, MacroDefinition, ComboDefinition } from '../types';
 
@@ -40,13 +40,43 @@ export async function createKeymapCommand(name: string, options: { template?: st
       }
     }
 
-    // Load template
-    const template = options.template || 'qwerty';
-    const templatePath = path.join(process.cwd(), 'templates', `${template}.json`);
+    // Pick a template: explicit --template wins (scripts/agents rely on this staying
+    // non-interactive); otherwise ask, showing each template's description so the
+    // choice isn't a guess from a bare filename.
+    let template: string = options.template || '';
+    if (!template) {
+      spinner.stop();
+      const available = await listBundledTemplates();
+      const { chosen } = await inquirer.prompt([
+        {
+          type: 'list',
+          name: 'chosen',
+          message: 'Choose a template to start from:',
+          choices: available.map((t) => ({
+            name: t.description ? `${t.name} — ${t.description}` : t.name,
+            value: t.name,
+          })),
+        },
+      ]);
+      template = chosen;
+
+      const preview = await loadBundledTemplate(template);
+      if (preview.layers[0]) {
+        console.log(chalk.gray(`\nPreview — ${preview.layers[0].name}:\n`));
+        console.log(renderLayerShape(preview.layers[0], { format: (label) => chalk.white(label) }));
+        const { confirmed } = await inquirer.prompt([
+          { type: 'confirm', name: 'confirmed', message: `Use "${template}"?`, default: true },
+        ]);
+        if (!confirmed) {
+          console.log(chalk.yellow('Operation cancelled.'));
+          return;
+        }
+      }
+      spinner.start('Creating keymap...');
+    }
 
     try {
-      const templateData = await fs.readFile(templatePath, 'utf-8');
-      const keymap: Keymap = JSON.parse(templateData);
+      const keymap: Keymap = await loadBundledTemplate(template);
 
       // Update name
       keymap.name = name;
@@ -91,10 +121,8 @@ export async function createKeymapCommand(name: string, options: { template?: st
     } catch (error) {
       spinner.fail(chalk.red(`Template "${template}" not found`));
       console.log(chalk.yellow('\nAvailable templates:'));
-      const templates = await fs.readdir(path.join(process.cwd(), 'templates'));
-      templates
-        .filter((t) => t.endsWith('.json'))
-        .forEach((t) => console.log(chalk.cyan(`  • ${t.replace('.json', '')}`)));
+      const available = await listBundledTemplates();
+      available.forEach((t) => console.log(chalk.cyan(`  • ${t.name}`) + (t.description ? chalk.gray(` — ${t.description}`) : '')));
     }
   } catch (error) {
     console.error(chalk.red('Error creating keymap:'), error);

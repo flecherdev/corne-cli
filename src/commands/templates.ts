@@ -2,10 +2,11 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import path from 'path';
 import fs from 'fs/promises';
-import boxen from 'boxen';
+import Table from 'cli-table3';
 import inquirer from 'inquirer';
 import { Keymap } from '../types';
 import { profileManager } from '../core/keymap/manager';
+import { getTemplatesDir, listBundledTemplates } from '../core/keymap/templates';
 
 function validateTemplate(obj: any): { valid: boolean; errors?: string[] } {
   // Validate template structure
@@ -36,10 +37,26 @@ function applyVariables(str: string, vars: Record<string, string>): string {
 
 export async function listTemplatesCommand(): Promise<void> {
   try {
-    const files = await fs.readdir(path.join(__dirname, '../../templates'));
-    const templates = files.filter(f => f.endsWith('.json')).map(f => f.replace('.json', ''));
+    const templates = await listBundledTemplates();
 
-    console.log('\n' + boxen(chalk.cyan.bold('Available Templates') + '\n\n' + templates.join('\n'), { padding: 1 }));
+    console.log('\n' + chalk.cyan.bold('Available Templates') + '\n');
+
+    const table = new Table({
+      head: [chalk.cyan('Name'), chalk.cyan('Description'), chalk.cyan('Layers')],
+      wordWrap: true,
+      colWidths: [16, 50, 24],
+    });
+
+    templates.forEach((t) => {
+      table.push([
+        chalk.white(t.name),
+        t.description ? chalk.gray(t.description) : chalk.gray('—'),
+        t.layerNames.join(', ') || chalk.gray('—'),
+      ]);
+    });
+
+    console.log(table.toString());
+    console.log(chalk.gray('\nUse: corne-cli keymap create <name> --template <template>\n'));
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(chalk.red('Failed to list templates:'), message);
@@ -47,7 +64,7 @@ export async function listTemplatesCommand(): Promise<void> {
 }
 
 export async function applyTemplateCommand(name: string, options: { target?: string }): Promise<void> {
-  const templatesDir = path.join(__dirname, '../../templates');
+  const templatesDir = getTemplatesDir();
   const fileName = `${name}.json`;
   try {
     const content = await fs.readFile(path.join(templatesDir, fileName), 'utf-8');

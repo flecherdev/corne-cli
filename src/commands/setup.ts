@@ -10,6 +10,7 @@ import { exec as cpExec } from 'child_process';
 import { promisify } from 'util';
 const exec = promisify(cpExec);
 import { profileManager } from '../core/keymap/manager';
+import { listBundledTemplates, loadBundledTemplate, TemplateSummary } from '../core/keymap/templates';
 import { Keymap } from '../types';
 
 /**
@@ -123,16 +124,17 @@ export async function setupWizardCommand(): Promise<void> {
   }
 
   // Step 2: choose template
-  const templatesDir = path.join(__dirname, '../../templates');
-  let templates: string[] = [];
+  let templates: TemplateSummary[] = [];
   try {
-    const files = await fs.readdir(templatesDir);
-    templates = files.filter(f => f.endsWith('.json'));
+    templates = await listBundledTemplates();
   } catch (err) {
     // ignore
   }
 
-  const templateChoices = templates.map(t => ({ name: t.replace('.json', ''), value: t }));
+  const templateChoices = templates.map(t => ({
+    name: t.description ? `${t.name} — ${t.description}` : t.name,
+    value: t.name,
+  }));
   templateChoices.unshift({ name: 'Empty keymap', value: '__empty__' });
 
   const answers2 = await inquirer.prompt([
@@ -168,8 +170,7 @@ export async function setupWizardCommand(): Promise<void> {
 
   if (answers2.template && answers2.template !== '__empty__') {
     try {
-      const content = await fs.readFile(path.join(templatesDir, answers2.template), 'utf-8');
-      const parsed = JSON.parse(content) as Keymap;
+      const parsed = await loadBundledTemplate(answers2.template);
       // ensure name from profile overrides template name
       parsed.name = keymap.name;
       keymap = parsed;

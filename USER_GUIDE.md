@@ -46,7 +46,8 @@ bool oled_task_user(void) {
 ## Keymap Profiles
 
 ```bash
-# Create from template
+# Create from template (omit --template and the CLI will ask interactively,
+# showing each template's description and a preview of its Base layer)
 corne-cli keymap create my-layout --template qwerty
 
 # List profiles

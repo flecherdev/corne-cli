@@ -20,6 +20,17 @@ an older draft of this file said otherwise.
 ### Keymap management
 - JSON profile system (`keymap create/list/edit/show/delete`) with validation
   (`KeymapValidator`) and 15 starter templates (`templates/*.json`).
+- Template picking UX (`src/core/keymap/templates.ts`): `templates:list` shows each
+  template's description and layer names instead of bare filenames; `keymap create`
+  without `--template` prompts interactively (name + description + a preview of the
+  Base layer) instead of silently defaulting to `qwerty`. Also fixed two real bugs:
+  `keymap create --template` resolved the templates folder relative to the current
+  directory instead of the installed package (silently failed for a
+  globally-installed `corne-cli` run from outside the repo); and `templates:list` /
+  `templates:apply` were never registered on the `corne-cli` program in `src/cli.ts`
+  at all — the commands existed in `src/commands/templates.ts` but were unreachable
+  from the actual CLI binary, only callable by importing the functions directly
+  (which is how the existing tests exercised them).
 - Visual preview of the Corne's real physical shape (`keymap preview`,
   `renderLayerShape` in `src/core/keymap/layout.ts`) — shared by the interactive
   editor so both always show the same thing.
@@ -72,6 +83,15 @@ an older draft of this file said otherwise.
 - **Legacy flat docs** — `docs/*.md` written before the `funcional/`/`tecnica/`
   split (OLED, macOS setup, GIF animations, etc.) still live loose at the root of
   `docs/`; migrating them is tracked but not scheduled.
+- **Consolidate `programmer`/`developer`/`fullstack` templates** — `programmer.json`
+  and `developer.json` both target "coding on a Corne" but diverge on real layout
+  decisions (e.g. brackets on the base layer vs. on a symbol layer) and
+  `programmer.json`'s Símbolos layer has a bug: `(`/`)` are duplicated on two
+  different keys instead of using that space for something else. Fixing this means
+  actually redesigning keycodes, which depends on the user's workflow (Vim vs.
+  VS Code vs. terminal-heavy) — blocked until that's decided, not a code-complexity
+  problem. `fullstack.json` is a different thing (built for `keymap compose`, not a
+  standalone layout) and doesn't need to be folded in.
 
 ## Ideas (not committed, no code started)
 

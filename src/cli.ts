@@ -8,6 +8,7 @@ import { deviceInfoCommand, waitForBootloaderCommand } from './commands/device';
 import { registerKeymapCommands } from './commands/keymap';
 import { registerOLEDCommands } from './commands/oled';
 import { registerSetupCommand } from './commands/setup';
+import { registerTemplateCommands } from './commands/templates';
 import macosSetupCommand from './commands/macos';
 
 const packageJson = JSON.parse(
@@ -43,6 +44,7 @@ program
 registerKeymapCommands(program);
 registerOLEDCommands(program);
 registerSetupCommand(program);
+registerTemplateCommands(program);
 
 // macOS helper
 program

@@ -10,4 +10,5 @@ export * from './generator';
 export * from './converter';
 export * from './composer';
 export * from './livesync';
+export * from './templates';
 export type { Keymap, Layer, KeymapConfig } from '../../types';
