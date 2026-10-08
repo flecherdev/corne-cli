@@ -6,6 +6,7 @@ import Table from 'cli-table3';
 import boxen from 'boxen';
 import { bootloaderDetector } from '../core/bootloader/detector';
 import { getBootloaderName, getBootloaderTool } from '../core/bootloader/constants';
+import { findBootloaderVolume } from '../core/bootloader/volume';
 
 export async function deviceInfoCommand(): Promise<void> {
   console.log(chalk.cyan.bold('\n🔍 Scanning for devices...\n'));
@@ -13,16 +14,39 @@ export async function deviceInfoCommand(): Promise<void> {
   const spinner = ora('Detecting USB devices').start();
 
   try {
-    // Detect bootloader
+    // Detect bootloader over HID (DFU/Caterina/HalfKay/etc. — anything that enumerates as HID)
     const bootloader = await bootloaderDetector.detect();
-    
+
+    // Detect a mounted UF2/mass-storage bootloader volume (RP2040 and similar boards
+    // never show up over HID in bootloader mode, so this is checked independently)
+    const uf2Volume = await findBootloaderVolume();
+
     // List all devices
     const devices = await bootloaderDetector.listDevices();
-    
+
     // Check for Corne keyboard
     const hasCorneKeyboard = await bootloaderDetector.detectCorneKeyboard();
 
     spinner.succeed('Device scan complete');
+
+    // Show UF2/mass-storage volume status (RP2040-style bootloaders)
+    if (uf2Volume) {
+      console.log(
+        boxen(
+          chalk.green('✓ UF2 Bootloader Volume Detected!\n\n') +
+          chalk.white(`Path: ${chalk.cyan(uf2Volume)}\n`) +
+          chalk.gray('This board is in mass-storage bootloader mode (e.g. RP2040/RPI-RP2).\n') +
+          chalk.gray('It will not show up as a HID device below — that is expected.'),
+          {
+            padding: 1,
+            margin: 1,
+            borderStyle: 'round',
+            borderColor: 'green',
+          }
+        )
+      );
+      console.log(chalk.green('✓ Ready to flash firmware!\n'));
+    }
 
     // Show bootloader status
     if (bootloader) {
@@ -47,7 +71,7 @@ export async function deviceInfoCommand(): Promise<void> {
       );
 
       console.log(chalk.green('✓ Ready to flash firmware!\n'));
-    } else {
+    } else if (!uf2Volume) {
       console.log(
         boxen(
           chalk.yellow('⚠ No bootloader detected\n\n') +

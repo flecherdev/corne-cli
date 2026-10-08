@@ -9,6 +9,7 @@ import fsp from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 import { ProfileManager, KeymapValidator, keymapGenerator, getDefaultLayoutMacro, renderLayerShape, getFlatKey, setFlatKey, isValidKeycode, composeKeymaps, switchLayer } from '../core/keymap';
+import { findBootloaderVolume } from '../core/bootloader/volume';
 import type { Keymap, OLEDConfig, ConverterType, MacroDefinition, ComboDefinition } from '../types';
 
 const profileManager = new ProfileManager();
@@ -1501,30 +1502,22 @@ async function installKeymapCommand(name: string, options: {
 }
 
 async function detectUf2Volume(): Promise<string | null> {
-  const volumes = ['/Volumes/RPI-RP2', '/Volumes/RPI-RP2 (1)', '/Volumes/UF2', '/Volumes/dpi-rp2'];
-
-  for (const vol of volumes) {
-    try { await fs.access(vol); return vol; }
-    catch { /* continue */ }
-  }
+  const found = await findBootloaderVolume();
+  if (found) return found;
 
   console.log(chalk.yellow('\n⚠ Put keyboard in bootloader mode (double-tap RESET) and press Enter...'));
   await inquirer.prompt([{ type: 'input', name: 'wait', message: 'Press Enter when ready...' }]);
 
-  for (const vol of volumes) {
-    try { await fs.access(vol); return vol; }
-    catch { /* continue */ }
-  }
-
-  return null;
+  return findBootloaderVolume();
 }
 
 async function findQmkHome(): Promise<string | null> {
+  const homedir = process.env.HOME || process.env.USERPROFILE || '';
   const candidates = [
     process.env.QMK_HOME,
-    path.join(process.env.HOME || '', 'qmk_firmware'),
-    path.join(process.env.HOME || '', '.qmk'),
-    path.join(process.env.HOME || '', 'qmk'),
+    path.join(homedir, 'qmk_firmware'),
+    path.join(homedir, '.qmk'),
+    path.join(homedir, 'qmk'),
     '/usr/local/qmk_firmware',
   ].filter(Boolean);
 

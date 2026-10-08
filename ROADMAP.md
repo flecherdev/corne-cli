@@ -1,60 +1,87 @@
-# 🗺️ Corne CLI - Roadmap
+# Roadmap - Corne CLI
 
-## ✅ Implemented
+Current version: **0.8.0** (see `package.json`). This file tracks what's actually
+built vs. planned — if a feature isn't listed here as done, assume it isn't, even if
+an older draft of this file said otherwise.
 
-### Keymap Management
-- Profile system (JSON keymap profiles)
-- Keymap generation to QMK C code
-- Profile validation with keycode checking
-- Template system for common layouts
-- **VIA support** with `VIA_INSECURE` (hace key tester funcione)
-- **Auto-detección de layout macro** por keyboard name
+## Done
 
-### QMK Integration
-- Automatic QMK environment detection
-- Firmware compilation with `qmk compile`
-- **RP2040 converter auto-detection** (`promicro_rp2040` preferido, fallback `rp2040_ce`)
-- UF2 detection and flashing to bootloader volume
+### Bootloader & device detection
+- HID-based bootloader detection (`src/core/bootloader/detector.ts`): DFU (STM32),
+  Atmel/LUFA DFU-programmer, Caterina (Pro Micro/Arduino), HalfKay (Teensy), QMK HID,
+  WB32 DFU, BootloadHID.
+- Cross-platform UF2/mass-storage bootloader volume detection
+  (`src/core/bootloader/volume.ts`): RP2040-style boards (RPI-RP2) show up as mass
+  storage, not HID, so this is checked separately on Windows (PowerShell `Get-Volume`),
+  macOS (`/Volumes`) and Linux (`/media`, `/run/media`). `device:info` reports both
+  HID bootloaders and this volume in one place.
+- `device:info` / `device:wait` commands.
 
-### OLED Display
-- Auto-detection of OLED presence (128x32, 128x64)
-- Animated GIF → C code conversion with Sharp
-- WPM-based animations (idle/typing/fast)
-- Layer-specific animations
-- Split keyboard independent displays
+### Keymap management
+- JSON profile system (`keymap create/list/edit/show/delete`) with validation
+  (`KeymapValidator`) and 15 starter templates (`templates/*.json`).
+- Visual preview of the Corne's real physical shape (`keymap preview`,
+  `renderLayerShape` in `src/core/keymap/layout.ts`) — shared by the interactive
+  editor so both always show the same thing.
+- Interactive editor (`keymap edit`) for keys, macros, combos, OLED config and
+  profile settings.
+- Non-interactive, agent/script-friendly equivalents: `keymap set-key`,
+  `keymap macro add|list|remove`, `keymap combo add|list|remove`, `keymap show --json`.
 
-### CLI Features
-- `keymap install`  → generate + compile + flash
-- `keymap preview`  → ASCII layout visualization
-- `keymap flash`    → copy UF2 to bootloader volume
-- `keymap create/list/edit/show/delete` → profile management
-- `oled gif`       → animated GIF → QMK C code
-- `device:info`    → USB device detection
-- `system:macos-setup` → QMK environment setup
-- **40 unit tests** (generator, validator, detector, wizard, templates)
+### QMK integration
+- `keymap install`: generates `keymap.c` (+ `rules.mk` when VIA/combos need flags),
+  compiles with `qmk compile`, and flashes.
+- `keymap flash`: re-flash an already-compiled UF2 without recompiling.
+- Converter auto-detection (`promicro_rp2040` → `rp2040_ce` fallback) and layout macro
+  auto-detection from keyboard name.
+- Cross-platform QMK home detection (`HOME`/`USERPROFILE`), fixed as part of the
+  Windows detection work above.
 
----
+### OLED animations (no QMK required)
+- GIF/image → QMK C code (`oled generate`), custom text displays (`oled text`),
+  WPM-reactive animations (`oled wpm`), auto keyboard/OLED-size detection
+  (`oled detect`), template browsing (`oled templates`), interactive wizard
+  (`oled wizard`). Layer-specific animations (`oled layers`) are experimental.
 
-## 🚧 Current Focus (v0.7 → v1.0)
+### VIA support (firmware-side)
+- `keymap install --via` (or `config.via.enabled` in the profile) generates
+  `VIA_ENABLE`/`via.h` so the keyboard can be remapped from
+  [caniusevia.com](https://caniusevia.com) after flashing.
+- **Not implemented**: a CLI-side VIA HID protocol client (`via:sync`-style instant
+  terminal push). Editing happens on the JSON profile and takes effect after the next
+  `keymap install`.
 
-1. **Testing & Stabilization** — Compilar y flashear en hardware real
-2. **VIA integration** — Ya funciona, mejorar robustez
-3. **Documentation** — Simplificar docs, mantener solo lo esencial
-4. **Dependencies** — Reducir dependencias nativas pesadas
+### Composed modes
+- `keymap compose <name> --modes a,b,c`: merges several profiles/templates into one
+  firmware with a mode-selector layer (`src/core/keymap/composer.ts`).
+- `keymap switch-mode <name> <mode>`: switches the active mode live over Raw HID,
+  no reflash (`src/core/keymap/livesync.ts`).
 
----
+### Platform support
+- macOS: QMK MSYS-equivalent setup helper (`system:macos-setup`).
+- Windows: QMK home + bootloader volume detection fixed to work natively (previously
+  macOS-only paths caused `keymap install`/`device:info` to silently fail on Windows).
+- Linux: bootloader volume detection added (not yet verified on real hardware).
 
-## 📅 Planned Features
+## In progress / known gaps
 
-| Feature | Prio | Status |
-|---------|------|--------|
-| **OLED code auto-generation** in keymap.c | Alta | 🔲 Pendiente |
-| **Keymap diff** (comparar profiles) | Media | 🔲 Pendiente |
-| **Flash both halves** automático | Media | 🔲 Pendiente |
-| **macOS native support** (brew) | Baja | 🔲 Pendiente |
-| **Animation library** compartida | Baja | 🔲 Pendiente |
-| **RGB LED control** | Baja | 🔲 Pendiente |
+- **VIA live sync from the terminal** — currently just an idea, no code started. If
+  picked up, scope is a real VIA HID protocol client, not just more CLI flags.
+- **ESLint debt** — ~19 pre-existing errors, mostly unused vars/`require()` in test
+  files (see `AGENTS.md` → Common Errors). Not blocking, but worth chipping away at.
+- **Legacy flat docs** — `docs/*.md` written before the `funcional/`/`tecnica/`
+  split (OLED, macOS setup, GIF animations, etc.) still live loose at the root of
+  `docs/`; migrating them is tracked but not scheduled.
 
----
+## Ideas (not committed, no code started)
 
-*Last Updated: June 16, 2026*
+- RGB/underglow support.
+- Linux packaging (apt/AUR).
+- A real-hardware test pass for Linux volume detection and composed-mode Raw HID
+  switching (both currently verified only via mocked `node-hid`/`child_process` in
+  `npm test`).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Most useful right now: testing the Windows
+and Linux detection fixes on real hardware, and chipping away at the ESLint backlog.

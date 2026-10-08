@@ -7,22 +7,18 @@ export const BOOTLOADER_DEVICES = {
   // ARM DFU (STM32)
   DFU_STM32: { vid: 0x0483, pid: 0xdf11, type: 'dfu' as BootloaderType, tool: 'dfu-util' },
   
-  // Atmel/LUFA/QMK DFU
+  // Atmel/LUFA/QMK DFU (used by Pro Micro-based boards flashing with dfu-programmer)
   DFU_ATMEL_MEGA32U4: { vid: 0x03eb, pid: 0x2ff4, type: 'dfu-programmer' as BootloaderType, tool: 'dfu-programmer' },
   DFU_ATMEL_AT90USB128: { vid: 0x03eb, pid: 0x2ffb, type: 'dfu-programmer' as BootloaderType, tool: 'dfu-programmer' },
-  
-  // QMK DFU (common QMK keyboards)
-  QMK_DFU: { vid: 0x03eb, pid: 0x2ff4, type: 'dfu-programmer' as BootloaderType, tool: 'dfu-programmer' },
-  
+
   // Caterina (Pro Micro, Arduino Leonardo)
   CATERINA_SPARKFUN: { vid: 0x1b4f, pid: 0x9203, type: 'caterina' as BootloaderType, tool: 'avrdude' },
   CATERINA_ARDUINO: { vid: 0x2341, pid: 0x0036, type: 'caterina' as BootloaderType, tool: 'avrdude' },
   CATERINA_ADAFRUIT: { vid: 0x239a, pid: 0x000c, type: 'caterina' as BootloaderType, tool: 'avrdude' },
-  
+
   // HalfKay (Teensy)
   HALFKAY_TEENSY2: { vid: 0x16c0, pid: 0x0478, type: 'halfkay' as BootloaderType, tool: 'teensy_loader_cli' },
-  HALFKAY_TEENSY2PP: { vid: 0x16c0, pid: 0x0478, type: 'halfkay' as BootloaderType, tool: 'teensy_loader_cli' },
-  
+
   // QMK HID
   QMK_HID: { vid: 0x03eb, pid: 0x2067, type: 'qmk-hid' as BootloaderType, tool: 'hid_bootloader_cli' },
   
@@ -49,11 +45,12 @@ export const CORNE_DEVICES: KeyboardModel[] = [
   { vid: 0x4653, pid: 0x0001, name: 'Corne (foostan)', oledWidth: 128, oledHeight: 32, oledCount: 2 },
 ];
 
-// Other known keyboards with OLED
+// Other known keyboards with OLED (only boards with a VID:PID distinct from Corne's —
+// 0xfeed:0x0000 is QMK's generic placeholder ID, shared by many unconfigured boards,
+// so it can't be used to tell them apart; see CORNE_DEVICES)
 export const KNOWN_KEYBOARDS: KeyboardModel[] = [
   ...CORNE_DEVICES,
   { vid: 0xfeed, pid: 0x6060, name: 'Lily58', oledWidth: 128, oledHeight: 32, oledCount: 2 },
-  { vid: 0xfeed, pid: 0x0000, name: 'Sofle', oledWidth: 128, oledHeight: 32, oledCount: 2 },
   { vid: 0xfeed, pid: 0x1307, name: 'Kyria', oledWidth: 128, oledHeight: 64, oledCount: 2 },
 ];
 

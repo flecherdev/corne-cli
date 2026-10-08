@@ -20,20 +20,27 @@ npx corne-cli --help
 
 ```bash
 # Create new keymap profile
-corne-cli keymap:create my-layout --template qwerty
+corne-cli keymap create my-layout --template qwerty
 
 # List all profiles
-corne-cli keymap:list
+corne-cli keymap list
 
-# Edit existing keymap
-corne-cli keymap:edit my-layout
+# Edit existing keymap (interactive: keys, macros, combos, OLED, settings)
+corne-cli keymap edit my-layout
+
+# Visual preview of a layer (shows the real Corne 3x6+3 shape)
+corne-cli keymap preview my-layout
 
 # Delete keymap
-corne-cli keymap:delete my-layout
+corne-cli keymap delete my-layout
 
-# Compile keymap to QMK C code
-corne-cli compile --keymap my-layout --keyboard crkbd --output keymap.c
+# Generate keymap.c, compile with QMK, and flash
+corne-cli keymap install my-layout --rp2040 --via
 ```
+
+See `corne-cli keymap --help` for the full subcommand tree (`set-key`, `macro`,
+`combo`, `compose`, `switch-mode`) — non-interactive variants meant for scripts/AI
+agents are documented in [AGENTS.md](AGENTS.md).
 
 ### OLED (No QMK Required!)
 
@@ -65,20 +72,21 @@ corne-cli oled templates
 ### Flash Firmware
 
 ```bash
-# Flash firmware
-corne-cli flash firmware.hex
-
-# With specific bootloader
-corne-cli flash firmware.uf2 --bootloader mass-storage
+# Copy the latest compiled UF2 to the keyboard (must already be in bootloader mode)
+corne-cli keymap flash --keyboard crkbd
 ```
+
+`keymap install` (above) compiles and flashes in one step; `keymap flash` is for
+re-flashing an already-compiled UF2 without recompiling.
 
 ### Device
 
 ```bash
-# List connected devices
+# Show connected device info: HID bootloaders (DFU/Caterina/HalfKay/...) and any
+# mounted UF2/mass-storage bootloader volume (RP2040-style boards)
 corne-cli device:info
 
-# Wait for bootloader
+# Wait for a bootloader to appear (useful right after a reset)
 corne-cli device:wait
 ```
 
@@ -88,11 +96,8 @@ corne-cli device:wait
 # List templates
 corne-cli templates:list
 
-# Apply template
-corne-cli templates:apply qwerty --target ./output
-
-# Install into QMK firmware
-corne-cli templates:install qwerty --keyboard crkbd
+# Apply a template to a new profile
+corne-cli templates:apply qwerty
 ```
 
 ### macOS Setup
@@ -122,17 +127,19 @@ bool oled_task_user(void) {
 ```
 corne-cli/
 ├── src/
-│   ├── cli.ts              # Main entry
+│   ├── cli.ts              # Main entry, command registration
 │   ├── commands/           # CLI commands
-│   │   ├── flash.ts        # Firmware flashing
-│   │   ├── keymap.ts       # Keymap CRUD
-│   │   ├── oled.ts         # OLED generation
-│   │   └── templates.ts    # Template management
+│   │   ├── keymap.ts       # Keymap CRUD + install/flash + keys/macros/combos
+│   │   ├── oled.ts         # OLED animation generation (no QMK required)
+│   │   ├── device.ts       # USB/bootloader device info
+│   │   ├── setup.ts        # Interactive setup wizard
+│   │   ├── templates.ts    # Template list/apply
+│   │   └── macos.ts        # macOS QMK setup helper
 │   └── core/
-│       ├── bootloader/      # Bootloader detection
-│       └── keymap/         # Keymap processing
+│       ├── bootloader/     # HID + UF2 volume bootloader detection
+│       └── keymap/         # Generator, validator, composer, layout, live-switch
 ├── templates/               # Keymap templates (JSON)
-└── profiles/               # User keymaps (runtime)
+└── profiles/                # User keymaps (runtime, gitignored)
 ```
 
 ## Development
@@ -150,6 +157,36 @@ npm run lint
 # Format
 npm run format
 ```
+
+## VIA Support (firmware-side)
+
+Pass `--via` to `keymap install` (or set `config.via.enabled` in the profile JSON) to
+generate firmware with VIA enabled, so you can remap keys live from
+[the VIA web app](https://caniusevia.com) **after** flashing once — no CLI involved at
+that point.
+
+This CLI does not speak the VIA HID protocol itself yet: there is no `via:sync` /
+instant terminal-side push. If you want to change keys from the terminal without
+reflashing, use `keymap set-key`/`keymap macro`/`keymap combo` followed by
+`keymap install`, or — for keymaps built with `keymap compose` — `keymap switch-mode`,
+which *does* switch the active layer live over Raw HID. See
+[AGENTS.md](AGENTS.md#via-support) and
+[AGENTS.md](AGENTS.md#composed-modes-multiple-roles-one-firmware) for details.
+
+---
+
+## Documentation
+
+- **[USER_GUIDE.md](USER_GUIDE.md)** - Complete usage guide
+- **[AGENTS.md](AGENTS.md)** - Architecture, command patterns, and agent-facing usage (source of truth)
+- **[ROADMAP.md](ROADMAP.md)** - Feature roadmap
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** - Contribution guidelines
+- **[docs/](docs/)** - Additional documentation ([funcional/](docs/funcional/) y [tecnica/](docs/tecnica/) para lo nuevo)
+  - [Editor de keymap: teclas, macros, combos](docs/funcional/EDITOR_KEYMAP.md) - Ver la forma del teclado y editar sin reflashear todo el tiempo
+  - [Modos compuestos](docs/funcional/MODOS_COMPUESTOS.md) - Varios perfiles en un firmware, cambio de modo sin reflashear
+  - [OLED Animations](docs/QUICKSTART_ANIMATED.md) - Animated GIF guide
+  - [WPM Animations](docs/WPM_ANIMATIONS.md) - Speed-reactive displays
+  - [macOS Setup](docs/MACOS_QMK_SETUP.md) - macOS installation guide
 
 ## License
 

@@ -7,10 +7,10 @@
 npm install -g corne-cli
 
 # Create a keymap
-corne-cli keymap:create my-layout --template qwerty
+corne-cli keymap create my-layout --template qwerty
 
-# Compile to QMK C
-corne-cli compile --keymap my-layout --output keymap.c
+# Generate keymap.c, compile with QMK, and flash
+corne-cli keymap install my-layout --rp2040 --via
 ```
 
 ## OLED (No QMK Required!)
@@ -47,23 +47,53 @@ bool oled_task_user(void) {
 
 ```bash
 # Create from template
-corne-cli keymap:create my-layout --template qwerty
+corne-cli keymap create my-layout --template qwerty
 
 # List profiles
-corne-cli keymap:list
+corne-cli keymap list
 
-# Edit
-corne-cli keymap:edit my-layout
+# Edit (interactive: keys, macros, combos, OLED, settings)
+corne-cli keymap edit my-layout
 
-# Compile
-corne-cli compile --keymap my-layout
+# Visual preview of a layer
+corne-cli keymap preview my-layout
+
+# Generate keymap.c + compile + flash
+corne-cli keymap install my-layout
 ```
+
+### Keys, macros and combos without the interactive editor
+
+Non-interactive commands meant for scripts/AI agents — no prompts, `--json` where
+useful, exit code 1 on failure:
+
+```bash
+corne-cli keymap set-key my-layout --layer 0 --pos 1 --code KC_SEMICOLON
+corne-cli keymap macro add my-layout --id M0 --name email --text "hi@example.com"
+corne-cli keymap combo add my-layout --keys KC_J,KC_K --output KC_ESC --name esc
+corne-cli keymap show my-layout --json
+```
+
+See [AGENTS.md](AGENTS.md) for the full reference, including composed modes
+(`keymap compose`, `keymap switch-mode`) and VIA support.
 
 ## Flash Firmware
 
 ```bash
-corne-cli flash firmware.hex
-corne-cli flash firmware.uf2 --bootloader mass-storage
+# keymap install (above) compiles and flashes in one step. To re-flash an
+# already-compiled UF2 without recompiling:
+corne-cli keymap flash --keyboard crkbd
+```
+
+## Device Detection
+
+```bash
+# HID bootloaders (DFU/Caterina/HalfKay/...) and any mounted UF2/mass-storage
+# bootloader volume (RP2040-style boards)
+corne-cli device:info
+
+# Wait for a bootloader to appear
+corne-cli device:wait
 ```
 
 ## Templates
@@ -72,11 +102,8 @@ corne-cli flash firmware.uf2 --bootloader mass-storage
 # List available
 corne-cli templates:list
 
-# Apply and save
-corne-cli templates:apply qwerty --target ./output
-
-# Install to QMK
-corne-cli templates:install qwerty --keyboard crkbd
+# Apply to a new profile
+corne-cli templates:apply qwerty
 ```
 
 ## macOS
