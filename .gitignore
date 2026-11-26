@@ -1,32 +1,69 @@
 # Dependencies
 node_modules/
 
+# Other package managers (this project uses npm; package-lock.json is the
+# source of truth, don't let a stray yarn/pnpm lockfile cause drift)
+yarn.lock
+pnpm-lock.yaml
+
 # Build output
 dist/
 *.tsbuildinfo
+.eslintcache
+
+# npm pack/publish artifacts
+*.tgz
 
 # Tests
 coverage/
 .nyc_output/
+
+# Leftover temp dirs if a test crashes before its own cleanup runs
+# (setup.wizard.test.ts creates tmp-test-* under the repo root)
+tmp-test-*/
+_scratch*
 
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
+*.sublime-workspace
+*.sublime-project
 
 # OS
 .DS_Store
+.AppleDouble
+.LSOverride
 Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
 
 # Logs
 *.log
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# Environment
+# Environment / secrets
 .env
 .env.local
+.env.*.local
+.npmrc
+*.pem
+*.key
+
+# Backups / editor leftovers
+*.backup
+*.bak
+*.orig
 
 # User data
 profiles/
-*.backup
+
+# Compiled firmware (built by `qmk compile`, never source)
+*.uf2
+*.hex
+# A full QMK checkout cloned inside this repo by mistake (QMK_HOME should
+# point elsewhere; see AGENTS.md "Keymap Generation")
+qmk_firmware/
