@@ -3,7 +3,13 @@
 Esta carpeta se organiza en dos categorías:
 
 - **[`funcional/`](funcional/)** — qué hace cada feature y cómo usarla, pensada para quien usa el teclado/CLI día a día (vos, o un agente de IA operando el CLI en tu nombre).
+  - [DEV_TEMPLATE_QUICKSTART.md](funcional/DEV_TEMPLATE_QUICKSTART.md) — template unificado para código y prosa, con home row mods
+  - [EDITOR_KEYMAP.md](funcional/EDITOR_KEYMAP.md) — cómo editar teclas, macros, combos, y composición de modos
+  - [MODOS_COMPUESTOS.md](funcional/MODOS_COMPUESTOS.md) — varios perfiles en un firmware, cambio de modo sin reflashear
+  
 - **[`tecnica/`](tecnica/)** — cómo está construido por dentro: arquitectura, decisiones de diseño, puntos de extensión. Pensada para quien va a tocar el código.
+  - [HOME_ROW_MODS.md](tecnica/HOME_ROW_MODS.md) — referencia completa de mod-tap, TAPPING_TERM, PERMISSIVE_HOLD, debugging
+  - [ARQUITECTURA_KEYMAP.md](tecnica/ARQUITECTURA_KEYMAP.md) — generador de keymap, validador, pipeline de compilación
 
 Los documentos existentes de antes de esta convención (animaciones OLED, setup de macOS, etc.) siguen sueltos en la raíz de `docs/` por ahora:
 
