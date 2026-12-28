@@ -13,13 +13,15 @@ const mockHidConstructor = jest.fn().mockImplementation(() => ({
 
 jest.mock('node-hid', () => ({
   devices: jest.fn(() => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { getMockDevices } = require('../../mocks/usb-device.mock');
     return getMockDevices();
   }),
   HID: mockHidConstructor,
 }));
 
-import { findRawHidDevice, switchLayer } from '../../../src/core/keymap/livesync';
+import { switchLayer } from '../../../src/core/keymap/livesync';
+import { findRawHidDevice } from '../../../src/core/keyboard/rawhid';
 
 const CORNE_RAW_HID = {
   ...MOCK_DEVICES.CORNE_NORMAL,
@@ -60,7 +62,7 @@ describe('livesync', () => {
 
     it('finds the Corne raw HID interface among several HID interfaces', () => {
       setMockDevices([CORNE_KEYBOARD_HID, CORNE_RAW_HID]);
-      expect(findRawHidDevice()).toEqual({ path: CORNE_RAW_HID.path });
+      expect(findRawHidDevice()).toMatchObject({ path: CORNE_RAW_HID.path });
     });
   });
 

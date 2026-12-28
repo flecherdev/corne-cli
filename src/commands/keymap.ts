@@ -4,12 +4,20 @@ import chalk from 'chalk';
 import ora from 'ora';
 import Table from 'cli-table3';
 import boxen from 'boxen';
-import fs from 'fs/promises';
-import fsp from 'fs';
 import path from 'path';
-import { spawn } from 'child_process';
-import { ProfileManager, KeymapValidator, keymapGenerator, getDefaultLayoutMacro, renderLayerShape, getFlatKey, setFlatKey, isValidKeycode, composeKeymaps, switchLayer, listBundledTemplates, loadBundledTemplate } from '../core/keymap';
+import { ProfileManager, KeymapValidator, getDefaultLayoutMacro, renderLayerShape, getFlatKey, setFlatKey, isValidKeycode, composeKeymaps, switchLayer, listBundledTemplates, loadBundledTemplate, isValidProfileName } from '../core/keymap';
 import { findBootloaderVolume } from '../core/bootloader/volume';
+import {
+  RP2040_CONVERTERS,
+  buildFirmware,
+  compileArgs,
+  findLatestUf2,
+  flashUf2,
+  requireQmkCli,
+  requireQmkHome,
+  runQmk,
+  writeKeymapSources,
+} from '../core/firmware';
 import type { Keymap, OLEDConfig, ConverterType, MacroDefinition, ComboDefinition } from '../types';
 
 const profileManager = new ProfileManager();
@@ -21,6 +29,12 @@ const validator = new KeymapValidator();
 export async function createKeymapCommand(name: string, options: { template?: string }): Promise<void> {
   try {
     const spinner = ora('Creating keymap...').start();
+
+    if (!isValidProfileName(name)) {
+      spinner.fail(chalk.red(`Invalid profile name "${name}"`));
+      process.exitCode = 1;
+      return;
+    }
 
     // Check if profile already exists
     if (await profileManager.exists(name)) {
@@ -89,18 +103,21 @@ export async function createKeymapCommand(name: string, options: { template?: st
         };
       }
 
-      // Ask for OLED customization
-      const { customizeOled } = await inquirer.prompt([
-        {
-          type: 'confirm',
-          name: 'customizeOled',
-          message: 'Do you want to customize OLED displays?',
-          default: false,
-        },
-      ]);
+      // Ask for OLED customization, except with --template: that path is for scripts
+      if (!options.template) {
+        spinner.stop();
+        const { customizeOled } = await inquirer.prompt([
+          {
+            type: 'confirm',
+            name: 'customizeOled',
+            message: 'Do you want to customize OLED displays?',
+            default: false,
+          },
+        ]);
 
-      if (customizeOled) {
-        keymap.config.oledConfig = await promptOLEDConfig(keymap.config.oledConfig);
+        if (customizeOled) {
+          keymap.config.oledConfig = await promptOLEDConfig(keymap.config.oledConfig);
+        }
       }
 
       // Validate keymap
@@ -119,6 +136,8 @@ export async function createKeymapCommand(name: string, options: { template?: st
       // Show summary
       showKeymapSummary(keymap);
     } catch (error) {
+      process.exitCode = 1;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       spinner.fail(chalk.red(`Template "${template}" not found`));
       console.log(chalk.yellow('\nAvailable templates:'));
       const available = await listBundledTemplates();
@@ -139,7 +158,7 @@ export async function listKeymapsCommand(): Promise<void> {
     spinner.stop();
 
     if (profiles.length === 0) {
-      console.log(boxen(chalk.yellow('No keymaps found.\nCreate one with: corne-cli keymap:create <name>'), {
+      console.log(boxen(chalk.yellow('No keymaps found.\nCreate one with: corne-cli keymap create <name>'), {
         padding: 1,
         margin: 1,
         borderStyle: 'round',
@@ -1018,10 +1037,8 @@ async function resolveModeSource(label: string): Promise<Keymap> {
     return profileManager.load(label);
   }
 
-  const templatePath = path.join(process.cwd(), 'templates', `${label}.json`);
   try {
-    const data = await fs.readFile(templatePath, 'utf-8');
-    return JSON.parse(data);
+    return await loadBundledTemplate(label);
   } catch {
     throw new Error(`Mode "${label}" not found as a profile or a template`);
   }
@@ -1132,7 +1149,7 @@ export function registerKeymapCommands(program: Command): void {
   keymap
     .command('create <name>')
     .description('Create a new keymap from template')
-    .option('-t, --template <template>', 'Template to use (qwerty, colemak)', 'qwerty')
+    .option('-t, --template <template>', 'Template to use; omit it to pick one interactively')
     .action(createKeymapCommand);
 
   keymap
@@ -1248,68 +1265,32 @@ export function registerKeymapCommands(program: Command): void {
     .action(switchModeCommand);
 }
 
+const print = (line: string): void => console.log(chalk.gray(`  ${line}`));
+
+/** Give the user one chance to enter bootloader mode when no half is there yet. */
+async function promptForBootloader(): Promise<void> {
+  if (await findBootloaderVolume()) return;
+  console.log(chalk.yellow('\n⚠ Keyboard not in bootloader mode.'));
+  console.log(chalk.gray('    1. Disconnect USB'));
+  console.log(chalk.gray('    2. Hold BOOT (or double-tap RESET if already connected)'));
+  console.log(chalk.gray('    3. Connect USB while holding it and wait for the RPI-RP2 volume'));
+  await inquirer.prompt([{ type: 'input', name: 'wait', message: 'Press Enter when ready...' }]);
+}
+
 async function flashKeymapCommand(options: { keyboard?: string }): Promise<void> {
   const keyboard = options.keyboard || 'crkbd';
-  const spinner = ora('Searching for UF2 file...').start();
-
-  console.log(chalk.cyan('\n🔍 Diagnostics:'));
-  let bootVolume: string | null = await detectUf2Volume();
-
-  if (bootVolume) {
-    console.log(chalk.green(`  ✓ Bootloader volume detected: ${bootVolume}`));
-  } else {
-    console.log(chalk.yellow('  ⚠ No bootloader volume found'));
-  }
-
   try {
-    const qmkHome = await findQmkHome();
-    if (!qmkHome) {
-      spinner.fail(chalk.red('QMK not found'));
-      return;
-    }
+    const uf2Path = await findLatestUf2(await requireQmkHome(), keyboard);
+    if (!uf2Path) throw new Error('No UF2 file found. Compile a keymap first.');
+    console.log(chalk.green(`✓ Found: ${path.basename(uf2Path)}`));
 
-    const uf2Path = await findUf2File(qmkHome, '', keyboard);
-    if (!uf2Path) {
-      spinner.fail(chalk.red('No UF2 file found. Compile a keymap first.'));
-      return;
-    }
-
-    spinner.succeed(chalk.green(`Found: ${path.basename(uf2Path)}`));
-
-    if (!bootVolume) {
-      console.log(chalk.yellow('\n⚠ Keyboard not in bootloader mode.'));
-      console.log(chalk.cyan('  To enter bootloader:'));
-      console.log(chalk.gray('    1. Disconnect USB'));
-      console.log(chalk.gray('    2. Hold BOOT button (or closest to USB)'));
-      console.log(chalk.gray('    3. Connect USB while holding BOOT'));
-      console.log(chalk.gray('    4. Wait for RPI-RP2 volume to appear'));
-      bootVolume = await detectUf2Volume();
-    }
-
-    if (!bootVolume) {
-      spinner.fail(chalk.red('Bootloader volume not found'));
-      console.log(chalk.red('\n❌ Troubleshooting:'));
-      console.log(chalk.gray('  - Check USB cable is connected'));
-      console.log(chalk.gray('  - Try a different USB port'));
-      console.log(chalk.gray('  - Check if BOOT button is working'));
-      console.log(chalk.gray('  - Verify PCB has valid RP2040 firmware'));
-      return;
-    }
-
-    await fs.copyFile(uf2Path, path.join(bootVolume, path.basename(uf2Path)));
-    spinner.succeed(chalk.green(`✓ Flashed: ${path.basename(uf2Path)}`));
-    console.log(chalk.cyan('\n🔄 Waiting for keyboard to reconnect...'));
-
-    await new Promise(resolve => setTimeout(resolve, 3000));
-
-    console.log(chalk.green('\n✅ Flash complete!'));
-    console.log(chalk.cyan('\nIf keyboard does not work:'));
-    console.log(chalk.gray('  - Check if detected in System Preferences > Keyboard'));
-    console.log(chalk.gray('  - Try via.app or remap.io to detect'));
-
+    await promptForBootloader();
+    const { volume } = await flashUf2(uf2Path);
+    console.log(chalk.green(`✓ Copied to ${volume}. The keyboard restarts on its own.`));
+    console.log(chalk.gray('  Repeat with the other half if it needs the new firmware too.'));
   } catch (error) {
-    spinner.fail(chalk.red('Flash failed'));
-    console.error(chalk.red((error as Error).message));
+    console.error(chalk.red(`✗ Flash failed: ${(error as Error).message}`));
+    process.exitCode = 1;
   }
 }
 
@@ -1352,12 +1333,9 @@ async function previewKeymapCommand(name: string, options: { layer?: string }): 
   }
 }
 
-const KNOWN_CONVERTERS: ConverterType[] = ['promicro_rp2040', 'rp2040_ce'];
-
-function resolveConverters(rp2040Flag?: boolean, converterArg?: string): ConverterType[] {
-  if (converterArg) return [converterArg as ConverterType];
-  if (rp2040Flag) return KNOWN_CONVERTERS;
-  return [];
+function resolveConverters(rp2040Flag?: boolean, converterArg?: string): readonly ConverterType[] {
+  if (converterArg) return [converterArg];
+  return rp2040Flag ? RP2040_CONVERTERS : [];
 }
 
 async function resolveViaConfig(keymap: Keymap, flagOverridden: boolean, autoYes?: boolean): Promise<boolean> {
@@ -1376,17 +1354,6 @@ async function resolveViaConfig(keymap: Keymap, flagOverridden: boolean, autoYes
   return enableVia;
 }
 
-async function findUf2File(qmkHome: string, keymapName: string, keyboard: string): Promise<string | null> {
-  const files = await fs.readdir(qmkHome);
-  const uf2Files = files
-    .filter(f => f.endsWith('.uf2') && f.includes(keymapName))
-    .map(f => path.join(qmkHome, f));
-
-  if (uf2Files.length === 0) return null;
-
-  return uf2Files.sort((a, b) => fsp.statSync(b).mtime.getTime() - fsp.statSync(a).mtime.getTime())[0];
-}
-
 async function installKeymapCommand(name: string, options: {
   keyboard?: string;
   flash?: boolean;
@@ -1395,190 +1362,55 @@ async function installKeymapCommand(name: string, options: {
   converter?: string;
   via?: boolean;
 }): Promise<void> {
-  const spinner = ora('Loading keymap...').start();
   const keyboard = options.keyboard || 'crkbd';
-  const doFlash = options.flash !== false;
-  const isVia = options.via === true;
   const converters = resolveConverters(options.rp2040, options.converter);
 
+  const keymap = await loadOrFail(name);
+  if (!keymap) return;
+
   try {
-    const exists = await profileManager.exists(name);
-    if (!exists) {
-      spinner.fail(chalk.red(`Keymap "${name}" not found`));
-      return;
-    }
+    console.log(chalk.green(`✓ Loaded keymap "${name}"`));
+    console.log(chalk.gray(`  Layout: ${keymap.config?.layoutMacro || getDefaultLayoutMacro(keyboard)}`));
 
-    const keymap = await profileManager.load(name);
-    const layoutMacro = keymap.config?.layoutMacro || getDefaultLayoutMacro(keyboard);
-    spinner.succeed(chalk.green(`Loaded keymap "${name}"`));
+    const viaEnabled = await resolveViaConfig(keymap, options.via === true, options.yes);
+    keymap.config = { ...keymap.config, via: { ...keymap.config?.via, enabled: viaEnabled } };
 
-    console.log(chalk.gray(`  Layout: ${layoutMacro}`));
-
-    const qmkHome = await findQmkHome();
-    if (!qmkHome) {
-      console.log(chalk.red('✗ QMK not found'));
-      console.log(chalk.cyan('Please install QMK first:'));
-      console.log(chalk.gray('  npm run start -- system:macos-setup --yes'));
-      return;
-    }
-
-    const keymapDir = path.join(qmkHome, 'keyboards', keyboard, 'keymaps', name);
-    await fs.mkdir(keymapDir, { recursive: true });
-
-    const code = keymapGenerator.generate(keymap, { keyboard });
-    const keymapPath = path.join(keymapDir, 'keymap.c');
-    await fs.writeFile(keymapPath, code);
-
-    console.log(chalk.green(`✓ Keymap copied to ${keymapPath}`));
-
-    const viaEnabled = await resolveViaConfig(keymap, isVia, options.yes);
-    const rulesMkLines: string[] = [];
-    if (viaEnabled) {
-      rulesMkLines.push('VIA_ENABLE = yes', 'LTO_ENABLE = yes', 'VIA_INSECURE = yes');
-    }
-    rulesMkLines.push(...keymapGenerator.getRequiredRulesMk(keymap));
-
-    if (rulesMkLines.length > 0) {
-      const rulesPath = path.join(keymapDir, 'rules.mk');
-      await fs.writeFile(rulesPath, rulesMkLines.join('\n') + '\n');
-
-      if (viaEnabled) {
-        console.log(chalk.green(`✓ VIA enabled (caniusevia.com): rules.mk`));
-      }
-      if (keymap.combos && keymap.combos.length > 0) {
-        console.log(chalk.green(`✓ Combos enabled (${keymap.combos.length}): rules.mk`));
-      }
-    }
-
-    const configH = keymapGenerator.getConfigH(keymap);
-    if (configH) {
-      await fs.writeFile(path.join(keymapDir, 'config.h'), configH);
-      console.log(chalk.green('✓ config.h written (tapping term / home row mod tuning)'));
-    }
-
-    const compileCmd = ['qmk', 'compile', '-kb', keyboard, '-km', name];
-    if (converters.length > 0) {
-      compileCmd.push('-e', `CONVERT_TO=${converters[0]}`);
-    }
-
-    if (!doFlash) {
+    if (options.flash === false) {
+      const { directory, files, backups } = await writeKeymapSources(keymap, await requireQmkHome(), keyboard);
+      console.log(chalk.green(`✓ ${files.join(', ')} written to ${directory}`));
+      backups.forEach((backup) => print(`Hand-written file kept at ${backup}`));
       console.log(chalk.gray('\nTo compile and flash, run:'));
-      console.log(chalk.cyan(compileCmd.join(' ')));
+      console.log(chalk.cyan(['qmk', ...compileArgs(name, keyboard, converters[0])].join(' ')));
       return;
     }
 
-    const hasQmk = await checkCommandExists('qmk');
-    if (!hasQmk) {
-      console.log(chalk.yellow('⚠ QMK CLI not found. Install with:'));
-      console.log(chalk.cyan('  pip install qmk'));
-      return;
-    }
-
-    console.log(chalk.cyan('\n📦 Compiling firmware...'));
     if (converters.length > 0) {
-      console.log(chalk.gray(`  Converter: ${converters[0]}`));
+      const { uf2Path } = await buildFirmware(keymap, { keyboard, converters }, print);
+      console.log(chalk.green(`✓ Compiled: ${uf2Path}`));
+      await promptForBootloader();
+      const { volume } = await flashUf2(uf2Path);
+      console.log(chalk.green(`✓ Copied to ${volume}. The keyboard restarts on its own.`));
+      return;
     }
-    if (viaEnabled) {
-      console.log(chalk.gray('  VIA: enabled'));
-    }
-    await runCommand('qmk', compileCmd.slice(1));
+
+    const qmkHome = await requireQmkHome();
+    await requireQmkCli();
+    await writeKeymapSources(keymap, qmkHome, keyboard);
+    await runQmk(compileArgs(name, keyboard), qmkHome, print);
     console.log(chalk.green('✓ Compilation successful!'));
 
-    if (converters.length > 0) {
-      console.log(chalk.cyan('\n🔍 Searching for UF2 firmware...'));
-      let uf2Path = await findUf2File(qmkHome, name, keyboard);
-
-      if (!uf2Path && converters.length > 1) {
-        console.log(chalk.yellow(`  No UF2 found with ${converters[0]}, trying ${converters[1]}...`));
-        const fallbackArgs = ['compile', '-kb', keyboard, '-km', name, '-e', `CONVERT_TO=${converters[1]}`];
-        await runCommand('qmk', fallbackArgs);
-        uf2Path = await findUf2File(qmkHome, name, keyboard);
-      }
-
-      if (!uf2Path) {
-        console.log(chalk.red('\n✗ UF2 firmware not found in QMK directory'));
-        console.log(chalk.gray('  Expected file matching: *' + name + '*.uf2'));
-        return;
-      }
-
-      const vol = await detectUf2Volume();
-      if (!vol) {
-        console.log(chalk.red('\n✗ Bootloader volume not found. Firmware compiled at:'));
-        console.log(chalk.cyan(`  ${uf2Path}`));
-        console.log(chalk.gray('\nCopy manually to keyboard bootloader volume (RPI-RP2).'));
-        return;
-      }
-
-      console.log(chalk.cyan(`  Volume: ${vol}`));
-      await fs.copyFile(uf2Path, path.join(vol, path.basename(uf2Path)));
-      console.log(chalk.green(`\n✓ Flashed: ${path.basename(uf2Path)}`));
-      console.log(chalk.cyan('\n🔄 Keyboard will reconnect in 3 seconds...'));
-      return;
-    }
-
-    const { waitBootloader } = await inquirer.prompt([{
+    const { flashNow } = await inquirer.prompt([{
       type: 'confirm',
-      name: 'waitBootloader',
+      name: 'flashNow',
       message: chalk.yellow('Put your keyboard in bootloader mode and press Enter to flash'),
       default: true,
     }]);
-
-    if (waitBootloader) {
-      console.log(chalk.cyan('\n🔥 Flashing firmware...'));
-      await runCommand('qmk', ['flash', '-kb', keyboard, '-km', name]);
+    if (flashNow) {
+      await runQmk(['flash', '-kb', keyboard, '-km', name], qmkHome, print);
       console.log(chalk.green('✓ Flash successful!'));
     }
-
   } catch (error) {
-    spinner.fail(chalk.red('Installation failed'));
-    console.error(chalk.red((error as Error).message));
+    console.error(chalk.red(`✗ Installation failed: ${(error as Error).message}`));
+    process.exitCode = 1;
   }
-}
-
-async function detectUf2Volume(): Promise<string | null> {
-  const found = await findBootloaderVolume();
-  if (found) return found;
-
-  console.log(chalk.yellow('\n⚠ Put keyboard in bootloader mode (double-tap RESET) and press Enter...'));
-  await inquirer.prompt([{ type: 'input', name: 'wait', message: 'Press Enter when ready...' }]);
-
-  return findBootloaderVolume();
-}
-
-async function findQmkHome(): Promise<string | null> {
-  const homedir = process.env.HOME || process.env.USERPROFILE || '';
-  const candidates = [
-    process.env.QMK_HOME,
-    path.join(homedir, 'qmk_firmware'),
-    path.join(homedir, '.qmk'),
-    path.join(homedir, 'qmk'),
-    '/usr/local/qmk_firmware',
-  ].filter(Boolean);
-
-  for (const p of candidates) {
-    try {
-      await fs.access(p!);
-      return p!;
-    } catch {}
-  }
-  return null;
-}
-
-async function checkCommandExists(cmd: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const proc = spawn(cmd, ['--version'], { stdio: 'ignore' });
-    proc.on('close', (code) => resolve(code === 0));
-    proc.on('error', () => resolve(false));
-  });
-}
-
-function runCommand(cmd: string, args: string[]): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const proc = spawn(cmd, args, { stdio: 'inherit' });
-    proc.on('close', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${cmd} exited with code ${code}`));
-    });
-    proc.on('error', reject);
-  });
 }

@@ -1,4 +1,5 @@
-import { KeymapValidator, isValidKeycode } from '../../../src/core/keymap/validator';
+import { KeymapValidator } from '../../../src/core/keymap/validator';
+import { isValidKeycode } from '../../../src/core/keymap/keycodes';
 import type { Keymap } from '../../../src/types';
 
 const BASE_LAYER = {
@@ -35,7 +36,7 @@ describe('KeymapValidator', () => {
         ]
       };
 
-      const { errors, warnings } = validator.validate(keymap);
+      const { errors } = validator.validate(keymap);
 
       expect(errors).toHaveLength(0);
     });
@@ -56,7 +57,7 @@ describe('KeymapValidator', () => {
         ]
       };
 
-      const { errors, warnings } = validator.validate(keymap);
+      const { errors } = validator.validate(keymap);
 
       expect(errors).toHaveLength(0);
     });
@@ -80,6 +81,14 @@ describe('KeymapValidator', () => {
 
       expect(errors.length).toBeGreaterThan(0);
       expect(errors[0]).toContain('keys');
+    });
+
+    it('should warn about macro text QMK cannot type', () => {
+      const macro = (text: string): Keymap['macros'] => [{ id: 'M0', name: 'm', type: 'text', text }];
+      const warningsFor = (text: string): string[] =>
+        validator.validate({ name: 't', layers: [BASE_LAYER], macros: macro(text) }).warnings;
+      expect(warningsFor('mañana').join()).toContain('M0');
+      expect(warningsFor('git status\n')).toEqual([]);
     });
 
     it('should report warnings for unknown keycodes', () => {

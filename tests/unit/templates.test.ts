@@ -28,7 +28,7 @@ describe('templates apply', () => {
 
   afterEach(async () => {
     jest.restoreAllMocks();
-    try { await fsp.rm(tmpDir, { recursive: true, force: true }); } catch {}
+    await fsp.rm(tmpDir, { recursive: true, force: true });
   });
 
   it('saves template to profiles directory', async () => {
@@ -51,7 +51,7 @@ describe('templates apply', () => {
     await fsp.writeFile(existingPath, 'keep', 'utf-8');
 
     // mock prompt to decline overwrite
-    (inquirer.prompt as unknown as jest.Mock).mockImplementationOnce(async (q: any) => ({ confirmGen: false }));
+    (inquirer.prompt as unknown as jest.Mock).mockImplementationOnce(async () => ({ confirmGen: false }));
 
     await applyTemplateCommand(name, { target: tmpDir });
 

@@ -1,4 +1,18 @@
 import type { Keymap, Layer, MacroDefinition, ComboDefinition, OLEDDisplayConfig } from '../../types';
+import { findKeycode, macroIdOf, toQmkSource } from './keycodes';
+
+/** QMK refuses to build a VIA keymap with more layers than this unless told otherwise. */
+const DEFAULT_DYNAMIC_LAYERS = 4;
+
+/** Text safe to embed between double quotes in C source. */
+function cString(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n');
+}
+
+/** Text safe to embed in a `//` comment: one line, no trailing backslash continuation. */
+function cComment(text: string): string {
+  return text.replace(/[\r\n]+/g, ' ').replace(/\\+$/, '');
+}
 
 export interface KeymapGeneratorOptions {
   keyboard: string;
@@ -23,175 +37,6 @@ export function getDefaultLayoutMacro(keyboard: string): string {
 }
 
 export class KeymapGenerator {
-  private keycodes: Map<string, string>;
-
-  constructor() {
-    this.keycodes = new Map([
-      ['KC_ESC', 'KC_ESC'],
-      ['KC_TAB', 'KC_TAB'],
-      ['KC_ENT', 'KC_ENT'],
-      ['KC_BSPC', 'KC_BSPC'],
-      ['KC_ESC', 'KC_ESC'],
-      ['KC_CAPS', 'KC_CAPS'],
-      ['KC_LSFT', 'KC_LSFT'],
-      ['KC_RSFT', 'KC_RSFT'],
-      ['KC_LCTL', 'KC_LCTL'],
-      ['KC_LALT', 'KC_LALT'],
-      ['KC_LGUI', 'KC_LGUI'],
-      ['KC_RCTL', 'KC_RCTL'],
-      ['KC_RALT', 'KC_RALT'],
-      ['KC_RGUI', 'KC_RGUI'],
-      ['KC_SPC', 'KC_SPC'],
-      ['KC_Q', 'KC_Q'],
-      ['KC_W', 'KC_W'],
-      ['KC_E', 'KC_E'],
-      ['KC_R', 'KC_R'],
-      ['KC_T', 'KC_T'],
-      ['KC_Y', 'KC_Y'],
-      ['KC_U', 'KC_U'],
-      ['KC_I', 'KC_I'],
-      ['KC_O', 'KC_O'],
-      ['KC_P', 'KC_P'],
-      ['KC_A', 'KC_A'],
-      ['KC_S', 'KC_S'],
-      ['KC_D', 'KC_D'],
-      ['KC_F', 'KC_F'],
-      ['KC_G', 'KC_G'],
-      ['KC_H', 'KC_H'],
-      ['KC_J', 'KC_J'],
-      ['KC_K', 'KC_K'],
-      ['KC_L', 'KC_L'],
-      ['KC_Z', 'KC_Z'],
-      ['KC_X', 'KC_X'],
-      ['KC_C', 'KC_C'],
-      ['KC_V', 'KC_V'],
-      ['KC_B', 'KC_B'],
-      ['KC_N', 'KC_N'],
-      ['KC_M', 'KC_M'],
-      ['KC_1', 'KC_1'],
-      ['KC_2', 'KC_2'],
-      ['KC_3', 'KC_3'],
-      ['KC_4', 'KC_4'],
-      ['KC_5', 'KC_5'],
-      ['KC_6', 'KC_6'],
-      ['KC_7', 'KC_7'],
-      ['KC_8', 'KC_8'],
-      ['KC_9', 'KC_9'],
-      ['KC_0', 'KC_0'],
-      ['KC_MINS', 'KC_MINS'],
-      ['KC_EQL', 'KC_EQL'],
-      ['KC_GRV', 'KC_GRV'],
-      ['KC_TILD', 'KC_TILD'],
-      ['KC_EXLM', 'KC_EXLM'],
-      ['KC_AT', 'KC_AT'],
-      ['KC_HASH', 'KC_HASH'],
-      ['KC_DLR', 'KC_DLR'],
-      ['KC_PERC', 'KC_PERC'],
-      ['KC_CIRC', 'KC_CIRC'],
-      ['KC_AMPR', 'KC_AMPR'],
-      ['KC_ASTR', 'KC_ASTR'],
-      ['KC_LPRN', 'KC_LPRN'],
-      ['KC_RPRN', 'KC_RPRN'],
-      ['KC_SCLN', 'KC_SCLN'],
-      ['KC_QUOT', 'KC_QUOT'],
-      ['KC_COMM', 'KC_COMM'],
-      ['KC_DOT', 'KC_DOT'],
-      ['KC_SLSH', 'KC_SLSH'],
-      ['KC_BSLS', 'KC_BSLS'],
-      ['KC_LBRC', 'KC_LBRC'],
-      ['KC_RBRC', 'KC_RBRC'],
-      ['KC_LCBR', 'KC_LCBR'],
-      ['KC_RCBR', 'KC_RCBR'],
-      ['KC_PIPE', 'KC_PIPE'],
-      ['KC_UNDS', 'KC_UNDS'],
-      ['KC_PLUS', 'KC_PLUS'],
-      ['KC_COLN', 'KC_COLN'],
-      ['KC_QUES', 'KC_QUES'],
-      ['KC_NUHS', 'KC_NUHS'],
-      ['KC_NUHS', 'KC_NUHS'],
-      ['KC_LEFT', 'KC_LEFT'],
-      ['KC_RIGHT', 'KC_RIGHT'],
-      ['KC_RGHT', 'KC_RGHT'],
-      ['KC_UP', 'KC_UP'],
-      ['KC_DOWN', 'KC_DOWN'],
-      ['KC_PGUP', 'KC_PGUP'],
-      ['KC_PGDN', 'KC_PGDN'],
-      ['KC_HOME', 'KC_HOME'],
-      ['KC_END', 'KC_END'],
-      ['KC_INS', 'KC_INS'],
-      ['KC_DEL', 'KC_DEL'],
-      ['KC_F1', 'KC_F1'],
-      ['KC_F2', 'KC_F2'],
-      ['KC_F3', 'KC_F3'],
-      ['KC_F4', 'KC_F4'],
-      ['KC_F5', 'KC_F5'],
-      ['KC_F6', 'KC_F6'],
-      ['KC_F7', 'KC_F7'],
-      ['KC_F8', 'KC_F8'],
-      ['KC_F9', 'KC_F9'],
-      ['KC_F10', 'KC_F10'],
-      ['KC_F11', 'KC_F11'],
-      ['KC_F12', 'KC_F12'],
-      ['MO(1)', 'MO(1)'],
-      ['MO(2)', 'MO(2)'],
-      ['MO(3)', 'MO(3)'],
-      ['MO(4)', 'MO(4)'],
-      ['MO(5)', 'MO(5)'],
-      ['TT(1)', 'TT(1)'],
-      ['TT(2)', 'TT(2)'],
-      ['TT(3)', 'TT(3)'],
-      ['TT(4)', 'TT(4)'],
-      ['TT(5)', 'TT(5)'],
-      ['TG(1)', 'TG(1)'],
-      ['TG(2)', 'TG(2)'],
-      ['TG(3)', 'TG(3)'],
-      ['TG(4)', 'TG(4)'],
-      ['TG(5)', 'TG(5)'],
-      ['KC_PSCR', 'KC_PSCR'],
-      ['KC_SLCK', 'KC_SLCK'],
-      ['KC_PAUS', 'KC_PAUS'],
-      ['KC_NLCK', 'KC_NLCK'],
-      ['KC_PENT', 'KC_PENT'],
-      ['KC_PMNS', 'KC_PMNS'],
-      ['KC_PPLS', 'KC_PPLS'],
-      ['KC_PAST', 'KC_PAST'],
-      ['KC_PSLS', 'KC_PSLS'],
-      ['KC_P1', 'KC_P1'],
-      ['KC_P2', 'KC_P2'],
-      ['KC_P3', 'KC_P3'],
-      ['KC_P4', 'KC_P4'],
-      ['KC_P5', 'KC_P5'],
-      ['KC_P6', 'KC_P6'],
-      ['KC_P7', 'KC_P7'],
-      ['KC_P8', 'KC_P8'],
-      ['KC_P9', 'KC_P9'],
-      ['KC_P0', 'KC_P0'],
-      ['KC_PDOT', 'KC_PDOT'],
-      ['KC_VOLD', 'KC_VOLD'],
-      ['KC_VOLU', 'KC_VOLU'],
-      ['KC_MUTE', 'KC_MUTE'],
-      ['KC_MPRV', 'KC_MPRV'],
-      ['KC_MNXT', 'KC_MNXT'],
-      ['KC_MPLY', 'KC_MPLY'],
-      ['KC_PSCR', 'KC_PSCR'],
-      ['KC_SLCK', 'KC_SLCK'],
-      ['KC_PAUS', 'KC_PAUS'],
-      ['TG', 'TG'],
-      ['TO', 'TO'],
-      ['MO', 'MO'],
-      ['OSL', 'OSL'],
-      ['LT', 'LT'],
-      ['TT', 'TT'],
-      ['LCAG', 'KC_LCAG'],
-      ['RESET', 'RESET'],
-      ['EEP_RST', 'EEP_RST'],
-      ['KC_TRNS', 'KC_TRNS'],
-      ['KC_NO', 'KC_NO'],
-      ['_______', 'KC_TRNS'],
-      ['XXXXXXX', 'KC_NO'],
-    ]);
-  }
-
   generate(keymap: Keymap, options: KeymapGeneratorOptions): string {
     const lines: string[] = [];
     const { keyboard, includeComments = true } = options;
@@ -200,9 +45,9 @@ export class KeymapGenerator {
 
     lines.push('// Generated by Corne CLI');
     lines.push(`// Keyboard: ${keyboard}`);
-    lines.push(`// Keymap: ${keymap.name}`);
+    lines.push(`// Keymap: ${cComment(keymap.name)}`);
     if (keymap.author) {
-      lines.push(`// Author: ${keymap.author}`);
+      lines.push(`// Author: ${cComment(keymap.author)}`);
     }
     lines.push('');
     lines.push('#include QMK_KEYBOARD_H');
@@ -226,7 +71,7 @@ export class KeymapGenerator {
       for (let i = 0; i < layerCount; i++) {
         const layer = keymap.layers[i];
         if (includeComments) {
-          lines.push(`    // Layer ${i}: ${layer.name}`);
+          lines.push(`    // Layer ${i}: ${cComment(layer.name)}`);
         }
         lines.push(`    [${i}] = ${this.encodeLayerCrkbd(layer, layoutMacro)},`);
       }
@@ -237,7 +82,7 @@ export class KeymapGenerator {
       for (let i = 0; i < layerCount; i++) {
         const layer = keymap.layers[i];
         if (includeComments) {
-          lines.push(`  // Layer ${i}: ${layer.name}`);
+          lines.push(`  // Layer ${i}: ${cComment(layer.name)}`);
         }
         lines.push(`  [${i}] = ${this.encodeLayer(layer)},`);
       }
@@ -246,22 +91,11 @@ export class KeymapGenerator {
 
     lines.push('');
 
-    lines.push('const uint16_t PROGMEM fn_actions[] = {');
-
-    const fnCount = this.countFnKeys(keymap);
-    if (fnCount > 0) {
-      lines.push('  // FN0 - action');
-      lines.push('  ACTION_FUNCTION(0, 0, 0),');
-    }
-
-    lines.push('};');
-    lines.push('');
-
     if (keymap.combos && keymap.combos.length > 0) {
       lines.push(...this.generateCombos(keymap.combos));
     }
 
-    const needsKeylog = this.oledNeedsKeylog(keymap);
+    const needsKeylog = this.oledUses(keymap, 'keylog');
     if (hasMacros || needsKeylog) {
       lines.push(...this.generateProcessRecordUser(keymap.macros, needsKeylog));
     }
@@ -271,70 +105,124 @@ export class KeymapGenerator {
     }
 
     if (keymap.config?.liveSwitch?.enabled) {
-      lines.push(...this.generateRawHid());
+      lines.push(...this.generateRawHid(keymap.config.via?.enabled === true));
     }
 
     return lines.join('\n');
   }
 
   /**
-   * Flags this keymap requires in rules.mk beyond what installKeymapCommand already
-   * manages (e.g. VIA). Callers should merge these into the existing rules.mk rather
-   * than overwrite it, since multiple features can each require their own flag.
+   * Every flag this keymap requires in rules.mk. Callers write the full list to one
+   * file, since multiple features can each require their own flag.
    */
   getRequiredRulesMk(keymap: Keymap): string[] {
     const lines: string[] = [];
+    if (keymap.config?.via?.enabled) {
+      lines.push('VIA_ENABLE = yes', 'LTO_ENABLE = yes', 'VIA_INSECURE = yes');
+    }
     if (keymap.combos && keymap.combos.length > 0) {
       lines.push('COMBO_ENABLE = yes');
     }
     if (keymap.config?.liveSwitch?.enabled) {
       lines.push('RAW_ENABLE = yes');
     }
+    if (this.usesMouseKeys(keymap)) {
+      lines.push('MOUSEKEY_ENABLE = yes');
+    }
+    if (this.oledUses(keymap, 'status')) {
+      lines.push('WPM_ENABLE = yes');
+    }
+    if (this.oledUses(keymap, 'keylog')) {
+      lines.push('KEYCODE_STRING_ENABLE = yes');
+    }
     return lines;
   }
 
   /**
-   * config.h content for this keymap, or null if it needs none. Currently only
-   * `config.tappingTerm`/`config.permissiveHold` map to defines — both exist mainly
-   * to make mod-tap keycodes (home row mods: LGUI_T/LALT_T/LCTL_T/LSFT_T/...) behave
-   * well instead of misfiring on fast rolls; QMK's defaults (200ms, no permissive
-   * hold) are usable but not tuned for that. Without this, those config fields in a
-   * profile's JSON were previously inert — never written to any generated file.
+   * Keycodes used anywhere in the keymap that have no QMK translation. generate()
+   * turns them into KC_NO (a dead key), so callers about to build firmware should
+   * refuse to continue when this is not empty.
+   */
+  findUntranslatableKeycodes(keymap: Keymap): string[] {
+    return [...new Set(this.allKeycodes(keymap))].filter(
+      (code) => macroIdOf(code) === null && toQmkSource(code) === null
+    );
+  }
+
+  private allKeycodes(keymap: Keymap): string[] {
+    return [
+      ...keymap.layers.flatMap((layer) => layer.keys.flat()),
+      ...(keymap.macros ?? []).flatMap((macro) => macro.sequence ?? []),
+      ...(keymap.combos ?? []).flatMap((combo) => [...combo.keys, combo.output]),
+    ];
+  }
+
+  private usesMouseKeys(keymap: Keymap): boolean {
+    return this.allKeycodes(keymap).some((code) => findKeycode(code)?.category === 'mouse');
+  }
+
+  /**
+   * config.h content for this keymap, or null if it needs none. `tappingTerm` and
+   * `permissiveHold` matter for mod-tap keys (home row mods), which misfire on fast
+   * rolls with QMK's defaults.
    */
   getConfigH(keymap: Keymap): string | null {
-    const { tappingTerm, permissiveHold } = keymap.config || {};
-    if (tappingTerm === undefined && !permissiveHold) return null;
+    const { tappingTerm, permissiveHold, via, oledConfig } = keymap.config || {};
+    const defines: string[] = [];
 
-    const lines = ['#pragma once', ''];
-    if (tappingTerm !== undefined) lines.push(`#define TAPPING_TERM ${tappingTerm}`);
-    if (permissiveHold) lines.push('#define PERMISSIVE_HOLD');
-    return lines.join('\n') + '\n';
+    if (tappingTerm !== undefined) defines.push(`#define TAPPING_TERM ${tappingTerm}`);
+    if (permissiveHold) defines.push('#define PERMISSIVE_HOLD');
+    if (via?.enabled && keymap.layers.length > DEFAULT_DYNAMIC_LAYERS) {
+      defines.push(`#define DYNAMIC_KEYMAP_LAYER_COUNT ${keymap.layers.length}`);
+    }
+    if (keymap.combos?.some((combo) => combo.term !== undefined)) {
+      defines.push('#define COMBO_TERM_PER_COMBO');
+    }
+    if (oledConfig?.enabled && oledConfig.timeout !== undefined) {
+      defines.push(`#define OLED_TIMEOUT ${oledConfig.timeout * 1000}`);
+    }
+
+    if (defines.length === 0) return null;
+    return ['#pragma once', '', ...defines].join('\n') + '\n';
   }
 
   /**
    * Raw HID handler so the CLI can switch composed modes (layers) live, without
-   * reflashing. Protocol: data[0] === 0x01 -> layer_move(data[1]); the handler
-   * always echoes the command back via raw_hid_send() as an ack.
+   * reflashing. Each command echoes back as an ack: data[1] is the target layer.
+   *
+   * VIA already defines raw_hid_receive() and owns command 0x01, so with VIA enabled
+   * this hooks via_command_kb() instead and listens on 0xC0.
    * See docs/tecnica/ARQUITECTURA_KEYMAP.md for the CLI side (src/core/keymap/livesync.ts).
    */
-  private generateRawHid(): string[] {
-    return [
-      '',
-      '#ifdef RAW_ENABLE',
-      '#include "raw_hid.h"',
-      '',
-      'void raw_hid_receive(uint8_t *data, uint8_t length) {',
-      '    if (data[0] == 0x01) {',
-      '        layer_move(data[1]);',
-      '    }',
-      '',
-      '    uint8_t response[RAW_EPSIZE] = {0};',
+  private generateRawHid(via: boolean): string[] {
+    const reply = [
+      '    uint8_t response[32] = {0};',
       '    response[0] = data[0];',
       '    response[1] = data[1];',
       '    raw_hid_send(response, length);',
-      '}',
-      '#endif // RAW_ENABLE',
     ];
+    const handler = via
+      ? [
+          'bool via_command_kb(uint8_t *data, uint8_t length) {',
+          '    if (data[0] != 0xC0) {',
+          '        return false;',
+          '    }',
+          '    layer_move(data[1]);',
+          '',
+          ...reply,
+          '    return true;',
+          '}',
+        ]
+      : [
+          'void raw_hid_receive(uint8_t *data, uint8_t length) {',
+          '    if (data[0] == 0x01) {',
+          '        layer_move(data[1]);',
+          '    }',
+          '',
+          ...reply,
+          '}',
+        ];
+    return ['', '#ifdef RAW_ENABLE', '#include "raw_hid.h"', '', ...handler, '#endif // RAW_ENABLE'];
   }
 
   private macroEnumName(id: string): string {
@@ -353,10 +241,10 @@ export class KeymapGenerator {
     return lines;
   }
 
-  private oledNeedsKeylog(keymap: Keymap): boolean {
+  private oledUses(keymap: Keymap, type: OLEDDisplayConfig['type']): boolean {
     const cfg = keymap.config?.oledConfig;
     if (!cfg?.enabled) return false;
-    return cfg.leftDisplay.type === 'keylog' || cfg.rightDisplay.type === 'keylog';
+    return cfg.leftDisplay.type === type || cfg.rightDisplay.type === type;
   }
 
   /**
@@ -428,6 +316,18 @@ export class KeymapGenerator {
     lines.push('};');
     lines.push('');
 
+    if (combos.some((combo) => combo.term !== undefined)) {
+      lines.push('uint16_t get_combo_term(uint16_t combo_index, combo_t *combo) {');
+      lines.push('    switch (combo_index) {');
+      combos.forEach((combo, i) => {
+        if (combo.term !== undefined) lines.push(`        case COMBO_${i}: return ${combo.term};`);
+      });
+      lines.push('        default: return COMBO_TERM;');
+      lines.push('    }');
+      lines.push('}');
+      lines.push('');
+    }
+
     return lines;
   }
 
@@ -477,76 +377,9 @@ export class KeymapGenerator {
   }
 
   private normalizeKeycode(code: string): string {
-    const upper = code.toUpperCase();
-
-    if (this.keycodes.has(upper)) {
-      return upper;
-    }
-
-    const macroMatch = /^MACRO\(([A-Za-z0-9_]+)\)$/.exec(code);
-    if (macroMatch) {
-      return this.macroEnumName(macroMatch[1]);
-    }
-
-    // QMK modifier-wrapped keycode, e.g. LCTL(KC_S) for Ctrl+S, or one level of
-    // nesting for two-modifier combos like LSFT(LCTL(KC_Z)) for Ctrl+Shift+Z.
-    // Passed through verbatim since it's already valid QMK C syntax.
-    const MOD = '(?:LCTL|LSFT|LALT|LGUI|RCTL|RSFT|RALT|RGUI)';
-    const modWrapRe = new RegExp(`^${MOD}\\((?:${MOD}\\(KC_[A-Z0-9_]+\\)|KC_[A-Z0-9_]+)\\)$`);
-    if (modWrapRe.test(upper)) {
-      return upper;
-    }
-
-    // Layer-switching keycodes for any layer number, not just the 1-5 range
-    // hardcoded in the keycodes map above (composed keymaps can have many more).
-    if (/^(MO|TT|TG|TO|OSL)\(\d+\)$/.test(upper)) {
-      return upper;
-    }
-    if (/^LT\(\d+,\s*KC_[A-Z0-9_]+\)$/.test(upper)) {
-      return upper;
-    }
-
-    // Mod-tap (home row mods): tap for the key, hold for the modifier. Mirrors
-    // KeymapValidator.isValidKeycode's accepted syntax — both must stay in sync.
-    const MOD_TAP = '(?:MT|LCTL_T|LSFT_T|LALT_T|LGUI_T|RCTL_T|RSFT_T|RALT_T|RGUI_T)';
-    if (new RegExp(`^${MOD_TAP}\\([^)]+\\)$`).test(upper)) {
-      return upper;
-    }
-
-    if (code.startsWith('FN')) {
-      const num = code.substring(2);
-      if (/^\d+$/.test(num)) {
-        return `F(${num})`;
-      }
-    }
-
-    if (code.startsWith('( ') && code.endsWith(')')) {
-      return code;
-    }
-
-    if (code === 'KC_TRNS' || code === '_______') {
-      return 'KC_TRNS';
-    }
-
-    if (code === 'KC_NO' || code === 'XXXXXXX') {
-      return 'KC_NO';
-    }
-
-    return 'KC_NO';
-  }
-
-  private countFnKeys(keymap: Keymap): number {
-    let count = 0;
-    for (const layer of keymap.layers) {
-      for (const row of layer.keys) {
-        for (const key of row) {
-          if (key.startsWith('FN')) {
-            count++;
-          }
-        }
-      }
-    }
-    return count;
+    const macroId = macroIdOf(code);
+    if (macroId !== null) return this.macroEnumName(macroId);
+    return toQmkSource(code) ?? 'KC_NO';
   }
 
   private generateOledConfig(keymap: Keymap): string[] {
@@ -574,7 +407,7 @@ export class KeymapGenerator {
       lines.push('    oled_set_cursor(0, 0);');
       lines.push('    switch (get_highest_layer(layer_state)) {');
       keymap.layers.forEach((l, i) => {
-        lines.push(`        case ${i}: oled_write_P(PSTR("${l.name}"), false); break;`);
+        lines.push(`        case ${i}: oled_write_P(PSTR("${cString(l.name)}"), false); break;`);
       });
       lines.push('        default: oled_write_P(PSTR("Undef"), false); break;');
       lines.push('    }');
@@ -622,7 +455,7 @@ export class KeymapGenerator {
         lines.push('static void render_custom(void) {');
         display.text.forEach((t, i) => {
           lines.push(`    oled_set_cursor(0, ${i});`);
-          lines.push(`    oled_write_P(PSTR("${t}"), false);`);
+          lines.push(`    oled_write_P(PSTR("${cString(t)}"), false);`);
         });
         lines.push('}');
         lines.push('');

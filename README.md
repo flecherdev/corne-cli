@@ -43,6 +43,19 @@ See `corne-cli keymap --help` for the full subcommand tree (`set-key`, `macro`,
 `combo`, `compose`, `switch-mode`) — non-interactive variants meant for scripts/AI
 agents are documented in [AGENTS.md](AGENTS.md).
 
+### Web UI and local API
+
+```bash
+# Expose profiles, live key editing and firmware builds on http://127.0.0.1:4242/api
+corne-cli serve
+
+# Same, plus a built copy of the corne-web interface on the same address
+corne-cli serve --web ../corne-web/dist
+```
+
+With VIA firmware on the keyboard, key changes apply instantly, without reflashing.
+Endpoints and access control: [API_LOCAL.md](docs/tecnica/API_LOCAL.md).
+
 ### OLED (No QMK Required!)
 
 ```bash
@@ -135,10 +148,14 @@ corne-cli/
 │   │   ├── device.ts       # USB/bootloader device info
 │   │   ├── setup.ts        # Interactive setup wizard
 │   │   ├── templates.ts    # Template list/apply
+│   │   ├── serve.ts        # Local HTTP API
 │   │   └── macos.ts        # macOS QMK setup helper
+│   ├── server/             # HTTP layer over core
 │   └── core/
 │       ├── bootloader/     # HID + UF2 volume bootloader detection
-│       └── keymap/         # Generator, validator, composer, layout, live-switch
+│       ├── firmware/       # QMK sources, compile, flash
+│       ├── keyboard/       # Raw HID + VIA client
+│       └── keymap/         # Keycodes, generator, validator, composer, layout, live-switch
 ├── templates/               # Keymap templates (JSON)
 └── profiles/                # User keymaps (runtime, gitignored)
 ```
@@ -166,13 +183,10 @@ generate firmware with VIA enabled, so you can remap keys live from
 [the VIA web app](https://caniusevia.com) **after** flashing once — no CLI involved at
 that point.
 
-This CLI does not speak the VIA HID protocol itself yet: there is no `via:sync` /
-instant terminal-side push. If you want to change keys from the terminal without
-reflashing, use `keymap set-key`/`keymap macro`/`keymap combo` followed by
-`keymap install`, or — for keymaps built with `keymap compose` — `keymap switch-mode`,
-which *does* switch the active layer live over Raw HID. See
-[AGENTS.md](AGENTS.md#via-support) and
-[AGENTS.md](AGENTS.md#composed-modes-multiple-roles-one-firmware) for details.
+The CLI also speaks the VIA protocol: `corne-cli serve` reads and writes the keys of a
+connected keyboard live. Macros, combos, OLED and tapping settings are compiled into the
+firmware, so those still need `keymap install`. Keymaps built with `keymap compose` can
+switch the active mode with `keymap switch-mode`.
 
 ---
 

@@ -43,6 +43,7 @@ export interface KeyboardModel {
 export const CORNE_DEVICES: KeyboardModel[] = [
   { vid: 0xfeed, pid: 0x0000, name: 'Corne (crkbd)', oledWidth: 128, oledHeight: 32, oledCount: 2 },
   { vid: 0x4653, pid: 0x0001, name: 'Corne (foostan)', oledWidth: 128, oledHeight: 32, oledCount: 2 },
+  { vid: 0x4653, pid: 0x0004, name: 'Corne v4 (foostan)', oledWidth: 128, oledHeight: 32, oledCount: 2 },
 ];
 
 // Other known keyboards with OLED (only boards with a VID:PID distinct from Corne's —

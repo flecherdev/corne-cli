@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `corne serve`: local HTTP API with profiles, live key editing and firmware builds.
+- VIA client: read and write the keys of a connected keyboard without reflashing.
+- `oledConfig.timeout` and the per-combo `term` now reach the firmware.
+- `QMK_BIN` to point at the `qmk` command when it is not on the PATH.
+- Corne v4 (4653:0004) is recognised.
+
+### Fixed
+- `keymap compose` firmware did not compile (`RAW_EPSIZE` undeclared), nor did combining
+  live-switch with VIA, or VIA with more than 4 layers.
+- Keycodes QMK removed (`RESET`, `EEP_RST`, `KC_SLCK`, `KC_NLCK`) broke the build, and
+  mouse keys (`KC_BTN1`, `KC_WH_U`...) silently became dead keys. Both are translated now.
+- Unknown keycodes stop the build instead of becoming dead keys.
+- WPM and key names on the OLED needed flags that were never set.
+- Turning VIA or combos off left the old `rules.mk` in place.
+- The second RP2040 converter was never tried when the first failed to compile, and a UF2
+  from a similarly named keymap could be flashed instead.
+- `keymap create` never offered the template picker, and prompted even with `--template`.
+- `keymap compose` only found templates when run from the repository.
+- `keymap install` and `keymap flash` exit with a non-zero code on failure.
+- The setup wizard's empty profile had 6 keys instead of 42.
+
+### Removed
+- Unused dependencies: `serialport`, `conf`, `figures`.
+
 ## [0.4.4] - 2026-04-25
 
 ### ✨ Added - Compile Command

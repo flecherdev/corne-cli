@@ -9,6 +9,7 @@ import { BootloaderDetector } from '../core/bootloader';
 import { exec as cpExec } from 'child_process';
 import { promisify } from 'util';
 const exec = promisify(cpExec);
+import { keymapGenerator } from '../core/keymap/generator';
 import { profileManager } from '../core/keymap/manager';
 import { listBundledTemplates, loadBundledTemplate, TemplateSummary } from '../core/keymap/templates';
 import { Keymap } from '../types';
@@ -180,7 +181,7 @@ export async function setupWizardCommand(): Promise<void> {
   } else {
     // Provide a very small default base layer
     keymap.layers = [
-      { name: 'BASE', keys: [['KC_TAB', 'KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T']] },
+      { name: 'BASE', keys: [12, 12, 12, 6].map((length) => new Array(length).fill('KC_NO')) },
     ];
     keymap.description = 'Empty starting profile created by Corne CLI setup wizard';
   }
@@ -238,29 +239,10 @@ export async function setupWizardCommand(): Promise<void> {
     try {
       await fs.mkdir(profileDir, { recursive: true });
 
-      // Write a minimal keymap.c
-      const keymapC = `#include QMK_KEYBOARD_H
-
-// Auto-generated example keymap by Corne CLI setup wizard
-// Profile: ${keymap.name}
-
-const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
-    [0] = LAYOUT(
-        KC_TAB, KC_Q, KC_W, KC_E, KC_R, KC_T,
-        KC_Y, KC_U, KC_I, KC_O, KC_P, KC_BSPC
-    )
-};
-`;
-
-      await fs.writeFile(path.join(profileDir, 'keymap.c'), keymapC, 'utf-8');
-
-      // Write rules.mk
-      const rulesMk = `# Auto-generated rules.mk\n\n`;
+      const rulesMk = `# Auto-generated rules.mk\n${keymapGenerator.getRequiredRulesMk(keymap).join('\n')}\n`;
+      await fs.writeFile(path.join(profileDir, 'keymap.c'), keymapGenerator.generate(keymap, { keyboard: 'crkbd' }), 'utf-8');
       await fs.writeFile(path.join(profileDir, 'rules.mk'), rulesMk, 'utf-8');
-
-      // Write config.h (basic placeholder)
-      const configH = `/* Auto-generated config.h */\n#ifndef CONFIG_H\n#define CONFIG_H\n\n#define TAPPING_TERM 200\n#define PERMISSIVE_HOLD\n\n#endif\n`;
-      await fs.writeFile(path.join(profileDir, 'config.h'), configH, 'utf-8');
+      await fs.writeFile(path.join(profileDir, 'config.h'), keymapGenerator.getConfigH(keymap) ?? '#pragma once\n', 'utf-8');
 
       // If OLED is enabled in template, write placeholder header
       if (keymap.config?.oledConfig?.enabled) {
@@ -279,8 +261,8 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   console.log('\n' + boxen(
     chalk.cyan.bold('Next Steps:\n\n') +
     chalk.white('1. Copy the generated profile into your QMK keymap directory when ready.\n') +
-    chalk.white('2. Run `qmk compile` and `corne-cli flash` to build and flash firmware.\n\n') +
-    chalk.gray('Tip: Use `corne-cli keymap:list` to view saved profiles.'),
+    chalk.white('2. Run `qmk compile` and `corne-cli keymap install` to build and flash firmware.\n\n') +
+    chalk.gray('Tip: Use `corne-cli keymap list` to view saved profiles.'),
     { padding: 1, margin: 1, borderStyle: 'round', borderColor: 'green' }
   ));
 }

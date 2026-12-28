@@ -10,6 +10,7 @@ Esta carpeta se organiza en dos categorías:
 - **[`tecnica/`](tecnica/)** — cómo está construido por dentro: arquitectura, decisiones de diseño, puntos de extensión. Pensada para quien va a tocar el código.
   - [HOME_ROW_MODS.md](tecnica/HOME_ROW_MODS.md) — referencia completa de mod-tap, TAPPING_TERM, PERMISSIVE_HOLD, debugging
   - [ARQUITECTURA_KEYMAP.md](tecnica/ARQUITECTURA_KEYMAP.md) — generador de keymap, validador, pipeline de compilación
+  - [API_LOCAL.md](tecnica/API_LOCAL.md) — `corne serve`: la API local que usa corne-web, y la edición en vivo por VIA
 
 Los documentos existentes de antes de esta convención (animaciones OLED, setup de macOS, etc.) siguen sueltos en la raíz de `docs/` por ahora:
 

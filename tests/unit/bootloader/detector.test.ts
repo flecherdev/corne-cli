@@ -7,6 +7,7 @@ import { setMockDevices, clearMockDevices, MOCK_DEVICES } from '../../mocks/usb-
 // Mock node-hid
 jest.mock('node-hid', () => ({
   devices: jest.fn(() => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { getMockDevices } = require('../../mocks/usb-device.mock');
     return getMockDevices();
   }),

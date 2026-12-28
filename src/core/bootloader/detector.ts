@@ -11,6 +11,7 @@ function getDevices(): Device[] {
   if (deviceCache && Date.now() - deviceCache.timestamp < CACHE_TTL) {
     return deviceCache.devices;
   }
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { devices: getHIDDevices } = require('node-hid');
   const hidDevices = getHIDDevices();
   deviceCache = { timestamp: Date.now(), devices: hidDevices };

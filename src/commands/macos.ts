@@ -88,7 +88,9 @@ export async function macosSetupCommand(autoYes = false): Promise<void> {
     if (arch === 'arm64') {
       console.log(chalk.yellow('Apple Silicon detected — prefer Homebrew under /opt/homebrew and Apple Silicon builds.'));
     }
-  } catch {}
+  } catch {
+    // The architecture hint is optional.
+  }
 
   console.log(chalk.gray(`See ${path.join('docs', 'MACOS_QMK_SETUP.md')} for a full guide.`));
 }

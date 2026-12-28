@@ -1,5 +1,4 @@
 import fs from 'fs/promises';
-import path from 'path';
 import type { Keymap } from '../../types';
 import { KeymapValidator } from './validator';
 import { keymapGenerator, KeymapGeneratorOptions } from './generator';

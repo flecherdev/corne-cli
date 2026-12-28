@@ -133,7 +133,7 @@ export interface FlashResult {
   error?: Error;
 }
 
-export type ConverterType = 'rp2040_ce' | 'promicro_rp2040' | (string & {});
+export type ConverterType = 'rp2040_ce' | 'promicro_rp2040' | (string & Record<never, never>);
 
 export interface CompileOptions {
   profile?: string;
