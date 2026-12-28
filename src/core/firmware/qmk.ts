@@ -1,6 +1,7 @@
 // Locating and running the external QMK toolchain. No terminal output and no prompts
 // here: the CLI commands and the HTTP API both build on this.
 
+import { stripVTControlCharacters } from 'util';
 import { spawn } from 'child_process';
 import fs from 'fs/promises';
 import path from 'path';
@@ -50,16 +51,19 @@ export function runQmk(args: string[], qmkHome: string, onOutput: OutputHandler)
       env: { ...process.env, QMK_HOME: qmkHome },
     });
 
+    // QMK colours its output even when it goes to a pipe.
+    const emit = (line: string): void => onOutput(stripVTControlCharacters(line));
+
     for (const stream of [child.stdout, child.stderr]) {
       let pending = '';
       stream.setEncoding('utf-8');
       stream.on('data', (chunk: string) => {
         const lines = (pending + chunk).split(/\r?\n/);
         pending = lines.pop() ?? '';
-        lines.forEach(onOutput);
+        lines.forEach(emit);
       });
       stream.on('end', () => {
-        if (pending) onOutput(pending);
+        if (pending) emit(pending);
       });
     }
 
