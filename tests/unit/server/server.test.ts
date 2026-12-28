@@ -137,7 +137,7 @@ describe('local API', () => {
       expect((await call('PUT', '/api/keyboard/layers', keymap)).body.error.code).toBe('KEYBOARD_NOT_FOUND');
 
       plugIn(new FakeKeyboard());
-      expect((await call('GET', '/api/keyboard')).body).toMatchObject({ connected: true, via: true, bootloaderVolume: null });
+      expect((await call('GET', '/api/keyboard')).body).toMatchObject({ connected: true, via: true });
       expect((await call('PUT', '/api/keyboard/layers', keymap)).status).toBe(200);
       const { body } = await call('GET', '/api/keyboard/layers?profile=mio');
       expect(body.layers[0]).toEqual(keymap.layers[0].keys);

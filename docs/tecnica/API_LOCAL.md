@@ -32,10 +32,11 @@ Usa la carpeta `profiles/` del directorio donde lo ejecutás, igual que el resto
 | `GET`, `PUT`, `DELETE /api/profiles/:name` | Lee, reemplaza o borra |
 | `POST /api/keymap/validate` | `{ valid, errors, warnings }` |
 | `POST /api/keymap/source` | `keymap.c`, `rules.mk` y `config.h` que se generarían |
-| `GET /api/keyboard` | Si hay teclado, si acepta edición en vivo, y el volumen de bootloader |
+| `GET /api/keyboard` | Si hay teclado y si acepta edición en vivo |
 | `GET /api/keyboard/layers?profile=` | Capas guardadas en el teclado. `profile` sirve para nombrar sus macros |
 | `PUT /api/keyboard/layers` | Escribe las capas de un keymap; devuelve `{ written, unchanged }` |
 | `GET /api/firmware` | Si se encontraron `qmk_firmware` y el comando `qmk` |
+| `GET /api/firmware/bootloader` | `{ volume }` de la mitad en modo bootloader, o `null` |
 | `POST /api/firmware/builds` | `{ profile, converter? }`. Devuelve 202 con el trabajo |
 | `GET /api/firmware/builds/:id?from=` | Estado y log desde la línea `from` (usar `nextLine` de la respuesta anterior) |
 | `POST /api/firmware/builds/:id/flash` | Copia el UF2 a la mitad que esté en bootloader |

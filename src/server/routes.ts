@@ -95,10 +95,7 @@ export function createApiRouter({ profiles, version }: ApiDependencies): Router 
       };
     })
 
-    .on('GET', '/api/keyboard', async () => ({
-      ...getKeyboardStatus(),
-      bootloaderVolume: await findBootloaderVolume(),
-    }))
+    .on('GET', '/api/keyboard', () => getKeyboardStatus())
     .on('GET', '/api/keyboard/layers', async ({ query }) => {
       const profile = query.get('profile');
       const macros = profile === null ? [] : (await loadProfile(profile)).macros ?? [];
@@ -110,6 +107,9 @@ export function createApiRouter({ profiles, version }: ApiDependencies): Router 
       const [qmkHome, qmkCli] = await Promise.all([findQmkHome(), isQmkCliAvailable()]);
       return { qmkHome, qmkCli, converters: RP2040_CONVERTERS };
     })
+    // Apart from /api/keyboard because clients poll that one, and on Windows this
+    // starts a PowerShell process every time.
+    .on('GET', '/api/firmware/bootloader', async () => ({ volume: await findBootloaderVolume() }))
     .on('POST', '/api/firmware/builds', async ({ body }) => {
       const { profile, converter } = asObject(body);
       if (typeof profile !== 'string') throw new HttpError(400, 'INVALID_NAME', 'Falta "profile".');
