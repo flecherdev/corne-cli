@@ -1,5 +1,6 @@
 import type { Keymap, Layer, MacroDefinition, ComboDefinition, OLEDDisplayConfig } from '../../types';
 import { findKeycode, macroIdOf, toQmkSource } from './keycodes';
+import { generateSpanishAltGr } from './spanish';
 
 /** QMK refuses to build a VIA keymap with more layers than this unless told otherwise. */
 const DEFAULT_DYNAMIC_LAYERS = 4;
@@ -96,8 +97,12 @@ export class KeymapGenerator {
     }
 
     const needsKeylog = this.oledUses(keymap, 'keylog');
-    if (hasMacros || needsKeylog) {
-      lines.push(...this.generateProcessRecordUser(keymap.macros, needsKeylog));
+    const spanishAltGr = keymap.config?.spanishAltGr === true;
+    if (spanishAltGr) {
+      lines.push(...generateSpanishAltGr());
+    }
+    if (hasMacros || needsKeylog || spanishAltGr) {
+      lines.push(...this.generateProcessRecordUser(keymap.macros, needsKeylog, spanishAltGr));
     }
 
     if (keymap.config?.oledConfig?.enabled) {
@@ -128,6 +133,9 @@ export class KeymapGenerator {
     }
     if (this.usesMouseKeys(keymap)) {
       lines.push('MOUSEKEY_ENABLE = yes');
+    }
+    if (this.allKeycodes(keymap).some((code) => findKeycode(code)?.code === 'CW_TOGG')) {
+      lines.push('CAPS_WORD_ENABLE = yes');
     }
     if (this.oledUses(keymap, 'status')) {
       lines.push('WPM_ENABLE = yes');
@@ -167,11 +175,13 @@ export class KeymapGenerator {
    * rolls with QMK's defaults.
    */
   getConfigH(keymap: Keymap): string | null {
-    const { tappingTerm, permissiveHold, via, oledConfig } = keymap.config || {};
+    const { tappingTerm, permissiveHold, chordalHold, flowTapTerm, via, oledConfig } = keymap.config || {};
     const defines: string[] = [];
 
     if (tappingTerm !== undefined) defines.push(`#define TAPPING_TERM ${tappingTerm}`);
     if (permissiveHold) defines.push('#define PERMISSIVE_HOLD');
+    if (chordalHold) defines.push('#define CHORDAL_HOLD');
+    if (flowTapTerm) defines.push(`#define FLOW_TAP_TERM ${flowTapTerm}`);
     if (via?.enabled && keymap.layers.length > DEFAULT_DYNAMIC_LAYERS) {
       defines.push(`#define DYNAMIC_KEYMAP_LAYER_COUNT ${keymap.layers.length}`);
     }
@@ -248,10 +258,14 @@ export class KeymapGenerator {
   }
 
   /**
-   * Single process_record_user combining macro dispatch and keylog capture, so the
-   * two features never emit conflicting definitions of the same C function.
+   * Single process_record_user combining Spanish AltGr, macro dispatch and keylog capture,
+   * so these features never emit conflicting definitions of the same C function.
    */
-  private generateProcessRecordUser(macros: MacroDefinition[] | undefined, needsKeylog: boolean): string[] {
+  private generateProcessRecordUser(
+    macros: MacroDefinition[] | undefined,
+    needsKeylog: boolean,
+    spanishAltGr: boolean
+  ): string[] {
     const lines: string[] = [];
     const hasMacros = !!macros && macros.length > 0;
 
@@ -261,6 +275,11 @@ export class KeymapGenerator {
     }
 
     lines.push('bool process_record_user(uint16_t keycode, keyrecord_t *record) {');
+    if (spanishAltGr) {
+      lines.push('    if (!process_spanish_altgr(keycode, record)) {');
+      lines.push('        return false;');
+      lines.push('    }');
+    }
     lines.push('    if (record->event.pressed) {');
 
     if (hasMacros) {

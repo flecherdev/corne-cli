@@ -14,6 +14,20 @@ npm install -g corne-cli
 npx corne-cli --help
 ```
 
+## Quick start
+
+```bash
+corne-cli keymap create my-layout --template fullstack
+corne-cli serve --web ../corne-web/dist   # edit it in the browser, or:
+corne-cli keymap edit my-layout           # edit it in the terminal
+corne-cli keymap install my-layout --rp2040 --via
+```
+
+Profiles are saved in a `profiles/` folder **inside the directory where you run the
+command**, so always run it from the same place. Installing firmware needs
+[QMK](https://docs.qmk.fm/newbs_getting_started). Step by step, in Spanish:
+[PRIMEROS_PASOS.md](docs/funcional/PRIMEROS_PASOS.md).
+
 ## Commands
 
 ### Keymap Management
@@ -45,12 +59,19 @@ agents are documented in [AGENTS.md](AGENTS.md).
 
 ### Web UI and local API
 
+The web UI lives in its own repository:
+**[github.com/flecherdev/corne-web](https://github.com/flecherdev/corne-web)**. It talks to
+the keyboard through `corne-cli serve` (0.9.0 or later), which runs on your computer.
+
 ```bash
 # Expose profiles, live key editing and firmware builds on http://127.0.0.1:4242/api
 corne-cli serve
 
 # Same, plus a built copy of the corne-web interface on the same address
 corne-cli serve --web ../corne-web/dist
+
+# corne-web hosted somewhere else, e.g. a Raspberry Pi: allow its address
+corne-cli serve --origin http://192.168.1.10:8092
 ```
 
 With VIA firmware on the keyboard, key changes apply instantly, without reflashing.
@@ -113,6 +134,13 @@ corne-cli templates:list
 # Apply a template to a new profile
 corne-cli templates:apply qwerty
 ```
+
+`qwerty`, `colemak`, `minimal`, `dev`, `fullstack`, `office`, `writer`, `gamer`,
+`designer`, `pixel-art` and `audio` share the same letters, symbols and navigation layers.
+What each one adds: [TEMPLATES.md](docs/funcional/TEMPLATES.md).
+
+On Windows with a US layout, AltGr + N writes ñ and AltGr + vowel writes accents. Set
+`config.spanishAltGr` to `false` to turn it off, for example on macOS or Linux.
 
 ### macOS Setup
 
@@ -197,6 +225,9 @@ switch the active mode with `keymap switch-mode`.
 - **[ROADMAP.md](ROADMAP.md)** - Feature roadmap
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - Contribution guidelines
 - **[docs/](docs/)** - Additional documentation ([funcional/](docs/funcional/) y [tecnica/](docs/tecnica/) para lo nuevo)
+  - [Primeros pasos](docs/funcional/PRIMEROS_PASOS.md) - De cero a tener el teclado configurado, y problemas frecuentes
+  - [Templates](docs/funcional/TEMPLATES.md) - Qué trae cada uno, y ñ con AltGr
+  - [API local](docs/tecnica/API_LOCAL.md) - `corne serve`, la API que usa corne-web
   - [Editor de keymap: teclas, macros, combos](docs/funcional/EDITOR_KEYMAP.md) - Ver la forma del teclado y editar sin reflashear todo el tiempo
   - [Modos compuestos](docs/funcional/MODOS_COMPUESTOS.md) - Varios perfiles en un firmware, cambio de modo sin reflashear
   - [OLED Animations](docs/QUICKSTART_ANIMATED.md) - Animated GIF guide

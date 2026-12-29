@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
+### Changed
+- All templates redesigned on one shared set of layers, so letters, numbers, symbols, arrows
+  and Backspace are where you expect them in every one. Six of them (`fullstack`, `designer`,
+  `pixel-art`, `gamer`, `audio`, `writer`) had no Backspace and no way to type a number.
+- `fullstack`: `git add`, `push` and `pull` macros type the command and wait for Enter.
+- `dev`: home row mods now use Chordal Hold and Flow Tap, so fast typing does not trigger them.
+- `keymap compose` avoids putting the mode selector over a key that opens a layer.
+
+### Added
+- `config.spanishAltGr`: AltGr + N writes ñ, AltGr + vowel writes accents, plus ¿ ¡ ü ° « » €,
+  on Windows with a plain US layout and no dead keys. On in every template.
+- `corne serve` links to the corne-web repository, on start and in `--help`.
+- Docs: getting started guide with troubleshooting. The publishing and custom layout guides
+  now match how the project works.
+- `config.chordalHold` and `config.flowTapTerm`, and the `CW_TOGG` (Caps Word) keycode.
+
+### Removed
+- Templates `custom` (use `qwerty`), `student` (use `office`) and `oled-animation`, which had
+  no layers and could not be used.
+
 ## [0.9.0] - 2026-12-28
 
 ### Added

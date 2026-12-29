@@ -177,6 +177,7 @@ function buildCatalog(): KeycodeInfo[] {
     key('system', 'KC_SCRL', 0x47, 'ScrLk', { aliases: ['KC_SCROLL_LOCK'], legacy: ['KC_SLCK'] }),
     key('system', 'KC_PAUS', 0x48, 'Pause', { aliases: ['KC_PAUSE'] }),
     key('system', 'KC_APP', 0x65, 'Menu', { aliases: ['KC_APPLICATION'] }),
+    key('system', 'CW_TOGG', 0x7c73, 'Caps Word', { aliases: ['QK_CAPS_WORD_TOGGLE'] }),
     key('system', 'QK_BOOT', 0x7c00, 'Boot', { aliases: ['QK_BOOTLOADER'], legacy: ['RESET'] }),
     key('system', 'EE_CLR', 0x7c03, 'EE Clr', { aliases: ['QK_CLEAR_EEPROM'], legacy: ['EEP_RST'] }),
   ];

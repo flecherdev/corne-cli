@@ -1,185 +1,90 @@
-# Guía para crear layouts custom para Corne CLI
+# Formato de un perfil
 
-## Estructura básica de un layout
+Un perfil es un JSON en `profiles/`. Lo normal es crearlo desde un [template](funcional/TEMPLATES.md) y editarlo con `corne-cli keymap edit`, `set-key` o [corne-web](https://github.com/flecherdev/corne-web). Esto sirve para escribirlo a mano o entenderlo.
 
 ```json
 {
   "name": "mi-layout",
-  "description": "Descripción de mi layout",
-  "author": "Tu nombre",
-  "keyboard": {
-    "name": "Corne",
-    "keys": 42,
-    "layout": "split_3x6_3"
-  },
-  "layers": [
-    {
-      "name": "Base",
-      "keys": [
-        ["fila1_izq..."], ["fila1_der..."],
-        ["fila2_izq..."], ["fila2_der..."],
-        ["fila3_izq..."], ["fila3_der..."],
-        ["thumbs"]
-      ]
-    }
-  ],
-  "config": {
-    "layoutMacro": "LAYOUT_split_3x6_3",
-    "tappingTerm": 200,
-    "permissiveHold": true
-  }
-}
-```
-
-## Estructura de teclas (42 teclas)
-
-### Distribución de teclas por fila:
-
-- **Fila 1**: 12 teclas (6 izq + 6 der)
-- **Fila 2**: 12 teclas (6 izq + 6 der)
-- **Fila 3**: 12 teclas (6 izq + 6 der)
-- **Thumbs**: 6 teclas (3 izq + 3 der)
-
-### Distribución correcta (izq → der):
-
-```
-Izquierda:        Derecha:
-F1: 1,2,3,4,5,6   F1: 7,8,9,0,BSPC (en row 1, los primeros 6 son izq, últimos 6 son der)
-F2: Q,W,E,R,T     F2: Y,U,I,O,P
-F3: A,S,D,F,G     F3: H,J,K,L,;,'
-F4: Z,X,C,V,B     F4: N,M,,,.,/
-Th: LGui,MO(1),Spc Th: Ent,MO(2),RAlt
-```
-
-## Capas disponibles
-
-### Capa 0 - Base (siempre activa)
-### Capa 1 - activada con MO(1)
-### Capa 2 - activada con MO(2)
-### Capa 3 - activada con MO(3)
-### etc.
-
-## Modificadores comunes
-
-| Código | Descripción |
-|--------|--------------|
-| `MO(n)` | Momentary Layer - activa capa n mientras se sostiene |
-| `TG(n)` | Toggle Layer - alterna capa n |
-| `TO(n)` | Turn Off - cambia a capa n y apaga las demás |
-| `TT(n)` | Layer Tap -toggle o tap |
-| `LT(n, kc)` | Layer Tap - activa capa n si se sostiene, envía kc si se toca |
-
-## Modificadores de teclado
-
-| Código | Tecla |
-|--------|-------|
-| `KC_LCTL` | Left Control |
-| `KC_LSFT` | Left Shift |
-| `KC_LALT` | Left Alt |
-| `KC_LGUI` | Left GUI (Win/Command) |
-| `KC_RCTL` | Right Control |
-| `KC_RSFT` | Right Shift |
-| `KC_RALT` | Right Alt |
-| `KC_RGUI` | Right GUI |
-
-## Números y símbolos
-
-| Código | Tecla |
-|--------|-------|
-| `KC_1` - `KC_0` | Números 1-0 |
-| `KC_EXLM` | ! |
-| `KC_AT` | @ |
-| `KC_HASH` | # |
-| `KC_DLR` | $ |
-| `KC_PERC` | % |
-| `KC_CIRC` | ^ |
-| `KC_AMPR` | & |
-| `KC_ASTR` | * |
-| `KC_LPRN` | ( |
-| `KC_RPRN` | ) |
-| `KC_MINS` | - |
-| `KC_EQL` | = |
-| `KC_GRV` | ` |
-| `KC_TILD` | ~ |
-| `KC_LBRC` | [ |
-| `KC_RBRC` | ] |
-| `KC_BSLS` | \ |
-| `KC_SCLN` | ; |
-| `KC_QUOT` | ' |
-| `KC_COMM` | , |
-| `KC_DOT` | . |
-| `KC_SLSH` | / |
-
-## Teclas especiales
-
-| Código | Descripción |
-|--------|--------------|
-| `KC_TRNS` | Transparente (pasa la tecla de la capa anterior) |
-| `KC_NO` | Sin función |
-| `KC_ESC` | Escape |
-| `KC_TAB` | Tab |
-| `KC_ENT` | Enter |
-| `KC_BSPC` | Backspace |
-| `KC_DEL` | Delete |
-| `KC_SPC` | Space |
-
-## Teclas de navegación
-
-| Código | Tecla |
-|--------|-------|
-| `KC_UP` | Flecha arriba |
-| `KC_DOWN` | Flecha abajo |
-| `KC_LEFT` | Flecha izquierda |
-| `KC_RIGHT` | Flecha derecha |
-| `KC_HOME` | Home |
-| `KC_END` | End |
-| `KC_PGUP` | Page Up |
-| `KC_PGDN` | Page Down |
-
-## Teclas de función
-
-| Código | Tecla |
-|--------|-------|
-| `KC_F1` - `KC_F12` | F1-F12 |
-
-## Ejemplo completo
-
-```json
-{
-  "name": "mi-custom-layout",
-  "description": "Mi layout personalizado",
-  "keyboard": {
-    "name": "Corne",
-    "keys": 42,
-    "layout": "split_3x6_3"
-  },
+  "description": "Para qué es",
   "layers": [
     {
       "name": "Base",
       "keys": [
         ["KC_TAB", "KC_Q", "KC_W", "KC_E", "KC_R", "KC_T", "KC_Y", "KC_U", "KC_I", "KC_O", "KC_P", "KC_BSPC"],
-        ["KC_LCTL", "KC_A", "KC_S", "KC_D", "KC_F", "KC_G", "KC_H", "KC_J", "KC_K", "KC_L", "KC_SCLN", "KC_QUOT"],
-        ["KC_LSFT", "KC_Z", "KC_X", "KC_C", "KC_V", "KC_B", "KC_N", "KC_M", "KC_COMM", "KC_DOT", "KC_SLSH", "KC_ESC"],
-        ["KC_LGUI", "MO(1)", "KC_SPC", "KC_ENT", "MO(2)", "KC_RALT"]
+        ["KC_ESC", "KC_A", "KC_S", "KC_D", "KC_F", "KC_G", "KC_H", "KC_J", "KC_K", "KC_L", "KC_SCLN", "KC_QUOT"],
+        ["KC_LSFT", "KC_Z", "KC_X", "KC_C", "KC_V", "KC_B", "KC_N", "KC_M", "KC_COMM", "KC_DOT", "KC_SLSH", "KC_RSFT"],
+        ["KC_LCTL", "KC_LGUI", "KC_SPC", "KC_ENT", "KC_LALT", "KC_RALT"]
       ]
     }
   ],
-  "config": {
-    "layoutMacro": "LAYOUT_split_3x6_3",
-    "tappingTerm": 200
-  }
+  "config": { "spanishAltGr": true, "via": { "enabled": true } }
 }
 ```
 
-## Instalación y compilación
+## Teclas
+
+Cada capa tiene 42 teclas en 4 filas: tres de 12 (6 de la mitad izquierda y 6 de la derecha) y una de 6 con los pulgares. La posición que piden `set-key --pos` y los combos es el número de orden, de 0 a 41:
+
+```
+ 0  1  2  3  4  5     6  7  8  9 10 11
+12 13 14 15 16 17    18 19 20 21 22 23
+24 25 26 27 28 29    30 31 32 33 34 35
+         36 37 38    39 40 41
+```
+
+La primera capa está siempre activa. Las demás se numeran desde 1 y se abren con una tecla.
+
+| Código | Qué hace |
+|---|---|
+| `KC_A`, `KC_1`, `KC_ENT`... | Una tecla. Los nombres son los de [QMK](https://docs.qmk.fm/keycodes) |
+| `KC_EXLM`, `KC_LCBR`, `KC_PIPE`... | Un signo que normalmente pide Shift |
+| `KC_TRNS` | Deja pasar la tecla de la capa de abajo |
+| `KC_NO` | No hace nada |
+| `MO(n)` | Abre la capa n mientras la mantenés |
+| `TG(n)` | Prende o apaga la capa n |
+| `TO(n)` | Pasa a la capa n y apaga las otras |
+| `OSL(n)` | Usa la capa n solo para la próxima tecla |
+| `TT(n)` | Mantenida abre la capa n; con varios toques la deja prendida |
+| `LT(n, KC_X)` | Tocada escribe X, mantenida abre la capa n |
+| `LCTL(KC_C)`, `LSFT(LCTL(KC_Z))` | Un atajo. También `LALT`, `LGUI` y los de la derecha |
+| `LCTL_T(KC_A)` | Tocada escribe A, mantenida es Ctrl. Ver [HOME_ROW_MODS.md](tecnica/HOME_ROW_MODS.md) |
+| `MACRO(id)` | Ejecuta un macro del perfil |
+| `CW_TOGG` | Caps Word: escribe una palabra en mayúsculas |
+| `QK_BOOT` | Pone la mitad en modo bootloader |
+
+La lista completa está en `src/core/keymap/keycodes.ts` o en `GET /api/keycodes`.
+
+## Macros y combos
+
+```json
+"macros": [
+  { "id": "MAIL", "name": "Mail", "type": "text", "text": "hola@example.com" },
+  { "id": "DUP", "name": "Duplicar línea", "type": "tap-sequence", "sequence": ["KC_HOME", "LSFT(KC_END)", "LCTL(KC_C)"] }
+],
+"combos": [{ "name": "esc", "keys": ["KC_J", "KC_K"], "output": "KC_ESC", "term": 40 }]
+```
+
+El texto de un macro no puede tener ñ ni acentos.
+
+## `config`
+
+| Clave | Qué hace |
+|---|---|
+| `spanishAltGr` | AltGr escribe ñ y acentos en Windows con teclado en inglés. Ver [TEMPLATES.md](funcional/TEMPLATES.md#ñ-y-acentos) |
+| `via.enabled` | Incluye VIA, para cambiar teclas sin reinstalar el firmware |
+| `tappingTerm` | Milisegundos para que una tecla cuente como mantenida |
+| `permissiveHold` | La cuenta antes si tocás otra tecla mientras tanto |
+| `chordalHold` | Solo cuenta como mantenida con una tecla de la otra mano |
+| `flowTapTerm` | Milisegundos desde la tecla anterior en los que siempre cuenta como toque |
+| `oledConfig` | Qué muestran las pantallas. Ver [OLED_CONFIG.md](OLED_CONFIG.md) |
+| `layoutMacro` | Solo para otros teclados. En el Corne sale solo |
+
+Todo lo de `config`, los macros y los combos van en el firmware: cambiarlos pide instalarlo de nuevo.
+
+## Instalarlo
 
 ```bash
-# Instalar el layout
-node dist/cli.js keymap install mi-custom-layout --no-flash
-
-# Compilar
-qmk compile -kb crkbd -km mi-custom-layout -e CONVERT_TO=promicro_rp2040
-
-# Flash (poner en modo bootloader primero)
-cp qmk_firmware/crkbd_rev1_mi-custom-layout_promicro_rp2040.uf2 /Volumes/RPI-RP2/
+corne-cli keymap install mi-layout --rp2040 --via
 ```
+
+El paso a paso está en [PRIMEROS_PASOS.md](funcional/PRIMEROS_PASOS.md).

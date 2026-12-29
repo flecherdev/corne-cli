@@ -28,7 +28,8 @@ describe('firmware builder', () => {
     qmkHome = await fs.mkdtemp(path.join(os.tmpdir(), 'corne-qmk-'));
     await fs.mkdir(path.join(qmkHome, 'keyboards'));
     process.env.QMK_HOME = qmkHome;
-    keymap = await loadBundledTemplate('dev');
+    // Needs a config.h, and no rules.mk until something turns a feature on.
+    keymap = { ...(await loadBundledTemplate('minimal')), name: 'dev', config: { tappingTerm: 170 } };
     mockRunQmk.mockReset();
     mockFindVolume.mockReset();
   });

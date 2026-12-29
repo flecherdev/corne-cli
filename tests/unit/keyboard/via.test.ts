@@ -42,7 +42,7 @@ describe('VIA client', () => {
     pushKeymapToKeyboard(keymap);
     keyboard.writes = 0;
     keymap.layers[0].keys[0][1] = 'KC_1';
-    expect(pushKeymapToKeyboard(keymap)).toEqual({ written: 1, unchanged: 42 * 3 - 1 });
+    expect(pushKeymapToKeyboard(keymap)).toEqual({ written: 1, unchanged: 42 * 4 - 1 });
     expect(keyboard.writes).toBe(1);
   });
 
@@ -54,7 +54,7 @@ describe('VIA client', () => {
 
   it('refuses a keymap with more layers than the firmware has', () => {
     keyboard.layerCount = 2;
-    expect(() => pushKeymapToKeyboard(keymap)).toThrow(/3 capas/);
+    expect(() => pushKeymapToKeyboard(keymap)).toThrow(/4 capas/);
     expect(keyboard.writes).toBe(0);
   });
 

@@ -80,6 +80,9 @@ const keymapSchema = {
       properties: {
         tappingTerm: { type: 'integer', minimum: 0, maximum: 5000 },
         permissiveHold: { type: 'boolean' },
+        chordalHold: { type: 'boolean' },
+        flowTapTerm: { type: 'integer', minimum: 0, maximum: 5000 },
+        spanishAltGr: { type: 'boolean' },
         // Copied verbatim into C source, so only a macro name is allowed.
         layoutMacro: { type: 'string', pattern: '^LAYOUT\\w*$' },
         via: enabledFlag,

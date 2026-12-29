@@ -1255,7 +1255,7 @@ export function registerKeymapCommands(program: Command): void {
     .command('compose <name>')
     .description('Combine several modes (profiles or templates) into one keymap with a mode-selector layer, no reflash needed to switch')
     .requiredOption('-m, --modes <list>', 'Comma-separated profile/template names, in order, e.g. fullstack,designer,pixel-art')
-    .option('-k, --key-pos <0-41>', 'Thumb position that opens the mode selector on each mode\'s Base layer (default 36)')
+    .option('-k, --key-pos <0-41>', 'Thumb position that opens the mode selector on each mode\'s Base layer (default: first of 36, 41, 35 that opens no layer)')
     .option('--no-live-switch', 'Do not enable Raw HID (RAW_ENABLE) for `keymap switch-mode`; mode switching stays keyboard-only')
     .action(composeKeymapCommand);
 

@@ -34,6 +34,7 @@ npm run format               # Prettier write on src/ and tests/
 - `generator.ts` (`KeymapGenerator`) — turns a validated `Keymap` into QMK `keymap.c` source: keycode table, per-layer layout macro expansion (crkbd uses `LAYOUT_split_3x6_3` by default via `getDefaultLayoutMacro`), OLED task/render functions when `keymap.config.oledConfig.enabled`, and VIA `#include`.
 - `converter.ts` (`KeymapConverter`) — orchestrates validate → generate → write-to-file for one-shot JSON→C conversion (used by `compile`/`convert`-style commands).
 - `layout.ts` — the Corne's physical shape (3×6+6 rows + 3+3 thumb cluster, 42 flat positions matching `Layer.keys.flat()` order). `renderLayerShape()` is the one renderer both `keymap preview` and the interactive key editor use, so they never drift apart; `getFlatKey`/`setFlatKey`/`rowColFromIndex` are the only sanctioned way to read/write a key by flat position.
+- `spanish.ts` — C for `config.spanishAltGr` (AltGr + N = ñ on a US layout, through Windows Alt codes). Hooks into the single `process_record_user`.
 - `layers.ts`, `oled.ts`, `wpm.ts` — layer/OLED/WPM-specific helpers used by the generator and `commands/oled.ts`.
 
 **Macros & combos**: `Keymap.macros`/`Keymap.combos` (`src/types/index.ts`) feed `KeymapGenerator`'s `generateMacroEnum`/`generateProcessRecordUser`/`generateCombos`. Macro dispatch and keylog-OLED capture are intentionally emitted as **one** `process_record_user` (`generateProcessRecordUser`) — never add a second definition of that C function. Combos need `COMBO_ENABLE = yes` in `rules.mk`; get the full set of required rules.mk lines (VIA included) from `KeymapGenerator.getRequiredRulesMk(keymap)` rather than hardcoding flags. Edit keys/macros/combos either through `keymap edit`'s interactive menu or the non-interactive `keymap set-key` / `keymap macro add|list|remove` / `keymap combo add|list|remove` commands (the latter are meant for scripts and AI agents — no prompts, `--json` on the list commands, non-zero exit on failure). See `AGENTS.md` → "Keys, Macros & Combos" for usage examples.
@@ -48,7 +49,7 @@ Unrelated to keymap generation: `commands/oled.ts` can produce OLED animation he
 
 **`src/core/keyboard/`** — an already-flashed keyboard over Raw HID: `rawhid.ts` (channel), `via.ts` (VIA client: read/write layers live). Cannot be verified without hardware; tests use `tests/mocks/via-keyboard.mock.ts`.
 
-**`src/server/`** — `corne serve`, the local HTTP API consumed by the separate corne-web repo. Handlers only translate HTTP to `src/core`. Contract in `docs/tecnica/API_LOCAL.md`; keep it in sync.
+**`src/server/`** — `corne serve`, the local HTTP API consumed by the separate [corne-web](https://github.com/flecherdev/corne-web) repo. Handlers only translate HTTP to `src/core`. Contract in `docs/tecnica/API_LOCAL.md`; keep it in sync.
 
 **Lazy loading**: heavy native deps (`sharp`, `node-hid`) are `require()`'d lazily inside a getter, not imported at module top-level, so commands that don't touch USB/images stay fast to load:
 ```typescript

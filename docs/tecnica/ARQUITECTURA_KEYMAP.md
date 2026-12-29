@@ -9,6 +9,7 @@ Cómo un perfil JSON (`profiles/*.json` / `templates/*.json`) se convierte en `k
 - **`validator.ts`** (`KeymapValidator`) — valida el `Keymap` antes de generar.
 - **`layout.ts`** — única fuente de verdad de la forma física del Corne (3 filas de 6+6 + thumb cluster 3+3, 42 posiciones en el mismo orden que `Layer.keys.flat()`). `renderLayerShape()` es el renderer que usan tanto `keymap preview` como el editor interactivo, para que nunca queden desincronizados. `getFlatKey`/`setFlatKey`/`rowColFromIndex` son la única forma sancionada de leer/escribir una tecla por posición plana (los rows tienen largos distintos: 12/12/12/6).
 - **`generator.ts`** (`KeymapGenerator`) — genera el C real.
+- **`spanish.ts`** — el C que escribe ñ y acentos con AltGr (`config.spanishAltGr`).
 - **`converter.ts`** — orquesta validar → generar → escribir a archivo.
 
 ## Macros y combos
@@ -16,10 +17,21 @@ Cómo un perfil JSON (`profiles/*.json` / `templates/*.json`) se convierte en `k
 `Keymap.macros` / `Keymap.combos` (`src/types/index.ts`) alimentan tres métodos de `KeymapGenerator`:
 
 - `generateMacroEnum()` — un `enum custom_keycodes` con un valor por macro (`SAFE_RANGE`-based).
-- `generateProcessRecordUser()` — **una sola** función `process_record_user` que combina el `switch` de macros (`SEND_STRING` o `tap_code16` por cada keycode de la secuencia) con la captura de keylog para OLED. Antes de esto, `generateOledConfig()` definía su propio `process_record_user` — si algún día se agrega una tercera feature que necesite ese hook, tiene que sumarse acá, **nunca** crear una segunda definición de la función (no compila en C).
+- `generateProcessRecordUser()` — **una sola** función `process_record_user` que combina el `switch` de macros (`SEND_STRING` o `tap_code16` por cada keycode de la secuencia) con la captura de keylog para OLED y la ñ con AltGr. Antes de esto, `generateOledConfig()` definía su propio `process_record_user` — si se agrega otra feature que necesite ese hook, tiene que sumarse acá, **nunca** crear una segunda definición de la función (no compila en C).
 - `generateCombos()` — `enum combos`, un array `PROGMEM` de keycodes por combo, y `key_combos[]` con `COMBO(...)`.
 
 `KeymapGenerator.getRequiredRulesMk(keymap)` devuelve todas las líneas de `rules.mk` (VIA, combos, Raw HID, mouse, WPM, nombres de teclas) y `getConfigH(keymap)` el `config.h`. `writeKeymapSources()` (`src/core/firmware/builder.ts`) escribe los tres archivos, borra los generados que ya no hacen falta y renombra a `.bak` los que hayas escrito a mano.
+
+## Ñ y acentos con AltGr (`spanish.ts`)
+
+Con la distribución US común, AltGr es un Alt más y no escribe nada en español. La US Internacional sí, pero convierte `'`, `"`, `` ` ``, `~` y `^` en teclas muertas, y eso molesta al programar. Por eso lo resuelve el firmware:
+
+- `process_spanish_altgr()` retiene `KC_RALT` sin mandarlo a la PC. Si se mandara, tocarlo solo abriría el menú de la ventana.
+- Con una tecla de la tabla, manda Alt izquierdo + `0` + código Windows-1252 en el teclado numérico. Antes suelta los demás modificadores y después los repone. Si Bloq Num está apagado, lo prende un momento.
+- Con cualquier otra tecla, recién ahí manda Alt derecho.
+- Mira Shift, Bloq Mayús y Caps Word para elegir la mayúscula, y entiende los mod-tap de la fila central.
+
+Los tests del repo revisan el C generado. El comportamiento se probó compilándolo con el framework de tests de QMK.
 
 ## Keycodes con modificador: `LCTL(KC_X)`, `LSFT(LCTL(KC_X))`
 
