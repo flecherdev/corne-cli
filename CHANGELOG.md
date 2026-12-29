@@ -423,8 +423,6 @@ if (timer_elapsed32(anim_timer) > ANIM_FRAME_DURATION) {
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-28
-
 ### Planned for v1.1
 
 - WPM-based animations
