@@ -3,6 +3,7 @@
 import { Keymap, MacroDefinition, ComboDefinition, OLEDConfig, ValidationResult } from '../../types';
 import { isValidKeycode, macroIdOf } from './keycodes';
 import { isValidProfileName } from './manager';
+import { OLED_FRAME_BYTES, decodeFrame } from './oled-screen';
 
 export class KeymapValidator {
   /**
@@ -173,12 +174,17 @@ export class KeymapValidator {
   private validateOLEDConfig(config: OLEDConfig): string[] {
     const warnings: string[] = [];
 
-    if (config.leftDisplay?.type === 'custom' && !config.leftDisplay.content && !config.leftDisplay.text) {
-      warnings.push('Left OLED display type is "custom" but no content or text provided');
-    }
-
-    if (config.rightDisplay?.type === 'custom' && !config.rightDisplay.content && !config.rightDisplay.text) {
-      warnings.push('Right OLED display type is "custom" but no content or text provided');
+    for (const [side, display] of [['Left', config.leftDisplay], ['Right', config.rightDisplay]] as const) {
+      if (display?.type === 'custom' && !display.text?.some((line) => line.trim() !== '')) {
+        warnings.push(`${side} OLED display type is "custom" but no text provided`);
+      }
+      if (display?.type !== 'image' && display?.type !== 'animation') continue;
+      const frames = display.frames ?? [];
+      if (frames.length === 0) {
+        warnings.push(`${side} OLED display has no image: it will stay blank`);
+      } else if (frames.some((frame) => decodeFrame(frame) === null)) {
+        warnings.push(`${side} OLED display has frames that are not ${OLED_FRAME_BYTES} bytes: they will be skipped`);
+      }
     }
 
     if (config.rotation && ![0, 90, 180, 270].includes(config.rotation)) {

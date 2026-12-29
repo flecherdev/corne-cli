@@ -68,6 +68,15 @@ describe('local API', () => {
     await fs.rm(dir, { recursive: true, force: true });
   });
 
+  it('previews an OLED screen', async () => {
+    const preview = await call('POST', '/api/oled/preview', { display: { type: 'layer' }, layerNames: ['Base', 'Nav'] });
+    expect(preview).toMatchObject({ status: 200, body: { width: 128, height: 32 } });
+    expect(preview.body.frames).toHaveLength(2);
+
+    const broken = await call('POST', '/api/oled/preview', { display: { type: 'image', frames: ['AAAA'] } });
+    expect(broken).toMatchObject({ status: 422, body: { error: { code: 'INVALID_DISPLAY' } } });
+  });
+
   describe('access control', () => {
     it('lets the web UI in and rejects other sites', async () => {
       const allowed = await call('GET', '/api/health', undefined, { origin: 'http://localhost:4321' });

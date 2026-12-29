@@ -1,14 +1,10 @@
-import type { Keymap, Layer, MacroDefinition, ComboDefinition, OLEDDisplayConfig } from '../../types';
+import type { Keymap, Layer, MacroDefinition, ComboDefinition } from '../../types';
 import { findKeycode, macroIdOf, toQmkSource } from './keycodes';
+import { generateKeyRecorder, generateOled, oledDefines, oledRecordsKeys, oledUsesWpm } from './oled-firmware';
 import { generateSpanishAltGr } from './spanish';
 
 /** QMK refuses to build a VIA keymap with more layers than this unless told otherwise. */
 const DEFAULT_DYNAMIC_LAYERS = 4;
-
-/** Text safe to embed between double quotes in C source. */
-function cString(text: string): string {
-  return text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n');
-}
 
 /** Text safe to embed in a `//` comment: one line, no trailing backslash continuation. */
 function cComment(text: string): string {
@@ -96,18 +92,19 @@ export class KeymapGenerator {
       lines.push(...this.generateCombos(keymap.combos));
     }
 
-    const needsKeylog = this.oledUses(keymap, 'keylog');
+    const recordsKeys = oledRecordsKeys(keymap);
     const spanishAltGr = keymap.config?.spanishAltGr === true;
     if (spanishAltGr) {
       lines.push(...generateSpanishAltGr());
     }
-    if (hasMacros || needsKeylog || spanishAltGr) {
-      lines.push(...this.generateProcessRecordUser(keymap.macros, needsKeylog, spanishAltGr));
+    if (recordsKeys) {
+      lines.push(...generateKeyRecorder(keymap, (id) => this.macroEnumName(id)));
+    }
+    if (hasMacros || recordsKeys || spanishAltGr) {
+      lines.push(...this.generateProcessRecordUser(keymap.macros, recordsKeys, spanishAltGr));
     }
 
-    if (keymap.config?.oledConfig?.enabled) {
-      lines.push(...this.generateOledConfig(keymap));
-    }
+    lines.push(...generateOled(keymap));
 
     if (keymap.config?.liveSwitch?.enabled) {
       lines.push(...this.generateRawHid(keymap.config.via?.enabled === true));
@@ -137,11 +134,8 @@ export class KeymapGenerator {
     if (this.allKeycodes(keymap).some((code) => findKeycode(code)?.code === 'CW_TOGG')) {
       lines.push('CAPS_WORD_ENABLE = yes');
     }
-    if (this.oledUses(keymap, 'status')) {
+    if (oledUsesWpm(keymap)) {
       lines.push('WPM_ENABLE = yes');
-    }
-    if (this.oledUses(keymap, 'keylog')) {
-      lines.push('KEYCODE_STRING_ENABLE = yes');
     }
     return lines;
   }
@@ -175,7 +169,7 @@ export class KeymapGenerator {
    * rolls with QMK's defaults.
    */
   getConfigH(keymap: Keymap): string | null {
-    const { tappingTerm, permissiveHold, chordalHold, flowTapTerm, via, oledConfig } = keymap.config || {};
+    const { tappingTerm, permissiveHold, chordalHold, flowTapTerm, via } = keymap.config || {};
     const defines: string[] = [];
 
     if (tappingTerm !== undefined) defines.push(`#define TAPPING_TERM ${tappingTerm}`);
@@ -188,9 +182,7 @@ export class KeymapGenerator {
     if (keymap.combos?.some((combo) => combo.term !== undefined)) {
       defines.push('#define COMBO_TERM_PER_COMBO');
     }
-    if (oledConfig?.enabled && oledConfig.timeout !== undefined) {
-      defines.push(`#define OLED_TIMEOUT ${oledConfig.timeout * 1000}`);
-    }
+    defines.push(...oledDefines(keymap));
 
     if (defines.length === 0) return null;
     return ['#pragma once', '', ...defines].join('\n') + '\n';
@@ -251,30 +243,24 @@ export class KeymapGenerator {
     return lines;
   }
 
-  private oledUses(keymap: Keymap, type: OLEDDisplayConfig['type']): boolean {
-    const cfg = keymap.config?.oledConfig;
-    if (!cfg?.enabled) return false;
-    return cfg.leftDisplay.type === type || cfg.rightDisplay.type === type;
-  }
-
   /**
-   * Single process_record_user combining Spanish AltGr, macro dispatch and keylog capture,
+   * Single process_record_user combining Spanish AltGr, macro dispatch and the keys shown on the OLED,
    * so these features never emit conflicting definitions of the same C function.
    */
   private generateProcessRecordUser(
     macros: MacroDefinition[] | undefined,
-    needsKeylog: boolean,
+    recordsKeys: boolean,
     spanishAltGr: boolean
   ): string[] {
     const lines: string[] = [];
     const hasMacros = !!macros && macros.length > 0;
 
-    if (needsKeylog) {
-      lines.push('static char last_key_str[24] = {0};');
-      lines.push('');
-    }
-
     lines.push('bool process_record_user(uint16_t keycode, keyrecord_t *record) {');
+    if (recordsKeys) {
+      lines.push('#ifdef OLED_ENABLE');
+      lines.push('    corne_record_key(keycode, record);');
+      lines.push('#endif');
+    }
     if (spanishAltGr) {
       lines.push('    if (!process_spanish_altgr(keycode, record)) {');
       lines.push('        return false;');
@@ -298,10 +284,6 @@ export class KeymapGenerator {
       lines.push('            default:');
       lines.push('                break;');
       lines.push('        }');
-    }
-
-    if (needsKeylog) {
-      lines.push('        snprintf(last_key_str, sizeof(last_key_str), "%s", get_keycode_string(keycode));');
     }
 
     lines.push('    }');
@@ -399,148 +381,6 @@ export class KeymapGenerator {
     const macroId = macroIdOf(code);
     if (macroId !== null) return this.macroEnumName(macroId);
     return toQmkSource(code) ?? 'KC_NO';
-  }
-
-  private generateOledConfig(keymap: Keymap): string[] {
-    const cfg = keymap.config?.oledConfig;
-    if (!cfg?.enabled) return [];
-
-    const lines: string[] = [];
-    const left = cfg.leftDisplay;
-    const right = cfg.rightDisplay;
-
-    lines.push('');
-    lines.push('#ifdef OLED_ENABLE');
-    lines.push('');
-
-    const needsKeylog = left.type === 'keylog' || right.type === 'keylog';
-    const needsStatus = left.type === 'status' || right.type === 'status';
-
-    // Key logger state (last_key_str) and its process_record_user case are emitted
-    // once at the top level by generateProcessRecordUser(), so macros and keylog
-    // never produce two conflicting definitions of the same C function.
-
-    // Layer render
-    if (needsKeylog || needsStatus) {
-      lines.push('static void render_layer(void) {');
-      lines.push('    oled_set_cursor(0, 0);');
-      lines.push('    switch (get_highest_layer(layer_state)) {');
-      keymap.layers.forEach((l, i) => {
-        lines.push(`        case ${i}: oled_write_P(PSTR("${cString(l.name)}"), false); break;`);
-      });
-      lines.push('        default: oled_write_P(PSTR("Undef"), false); break;');
-      lines.push('    }');
-      lines.push('}');
-      lines.push('');
-    }
-
-    // Key logger render
-    if (needsKeylog) {
-      lines.push('static void render_keylog(void) {');
-      lines.push('    oled_set_cursor(0, 1);');
-      lines.push('    oled_write_P(PSTR("Last: "), false);');
-      lines.push('    oled_write(last_key_str, false);');
-      lines.push('}');
-      lines.push('');
-    }
-
-    // Mod state render (Caps Lock)
-    if (needsKeylog || needsStatus) {
-      lines.push('static void render_mod_state(void) {');
-      lines.push('    oled_set_cursor(0, 2);');
-      lines.push('    led_t led_state = host_keyboard_led_state();');
-      lines.push('    oled_write_P(PSTR("Caps: "), false);');
-      lines.push('    oled_write_P(led_state.caps_lock ? PSTR("ON") : PSTR("OFF"), false);');
-      lines.push('}');
-      lines.push('');
-    }
-
-    // WPM render
-    if (needsStatus) {
-      lines.push('#ifdef WPM_ENABLE');
-      lines.push('static void render_wpm(void) {');
-      lines.push('    oled_set_cursor(0, 3);');
-      lines.push('    char wpm_str[8];');
-      lines.push('    snprintf(wpm_str, sizeof(wpm_str), "WPM: %d", get_current_wpm());');
-      lines.push('    oled_write(wpm_str, false);');
-      lines.push('}');
-      lines.push('#endif // WPM_ENABLE');
-      lines.push('');
-    }
-
-    // Custom text render
-    for (const display of [left, right]) {
-      if (display.type === 'custom' && display.text && display.text.length > 0) {
-        lines.push('static void render_custom(void) {');
-        display.text.forEach((t, i) => {
-          lines.push(`    oled_set_cursor(0, ${i});`);
-          lines.push(`    oled_write_P(PSTR("${cString(t)}"), false);`);
-        });
-        lines.push('}');
-        lines.push('');
-        break;
-      }
-    }
-
-    // Logo render
-    if (left.type === 'logo' || right.type === 'logo') {
-      lines.push('static void render_logo(void) {');
-      lines.push('    oled_write_P(PSTR("Corne\\nKeyboard"), false);');
-      lines.push('}');
-      lines.push('');
-    }
-
-    // Main oled_task_user
-    lines.push('bool oled_task_user(void) {');
-
-    const hasLeft = left.type !== 'none';
-    const hasRight = right.type !== 'none';
-
-    if (hasLeft && hasRight) {
-      lines.push('    if (is_keyboard_master()) {');
-      this.addOledCalls(left, lines, '        ');
-      lines.push('    } else {');
-      this.addOledCalls(right, lines, '        ');
-      lines.push('    }');
-    } else if (hasLeft) {
-      this.addOledCalls(left, lines, '    ');
-    } else if (hasRight) {
-      this.addOledCalls(right, lines, '    ');
-    }
-
-    lines.push('    return false;');
-    lines.push('}');
-    lines.push('');
-
-    lines.push('#endif // OLED_ENABLE');
-    return lines;
-  }
-
-  private addOledCalls(display: OLEDDisplayConfig, lines: string[], indent: string): void {
-    switch (display.type) {
-      case 'keylog':
-        lines.push(`${indent}render_layer();`);
-        lines.push(`${indent}render_keylog();`);
-        lines.push(`${indent}render_mod_state();`);
-        break;
-      case 'status':
-        lines.push(`${indent}render_layer();`);
-        lines.push(`${indent}render_mod_state();`);
-        lines.push(`${indent}#ifdef WPM_ENABLE`);
-        lines.push(`${indent}render_wpm();`);
-        lines.push(`${indent}#endif`);
-        break;
-      case 'custom':
-        lines.push(`${indent}render_custom();`);
-        break;
-      case 'logo':
-        lines.push(`${indent}render_logo();`);
-        break;
-      case 'animation':
-      case 'image':
-        lines.push(`${indent}// ${display.type} display - add your content here`);
-        break;
-    }
   }
 }
 

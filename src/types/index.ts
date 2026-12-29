@@ -77,24 +77,32 @@ export interface OLEDConfig {
   rightDisplay: OLEDDisplayConfig;
   rotation?: 0 | 90 | 180 | 270;
   timeout?: number;
+  /** Seconds after which the keys shown on screen are erased (default: never). */
+  clearKeysAfter?: number;
   width?: number;
   height?: number;
 }
 
 export interface OLEDDisplayConfig {
-  type: 'logo' | 'status' | 'keylog' | 'custom' | 'image' | 'animation' | 'none';
-  content?: string;
+  type: 'keys' | 'layer' | 'wpm' | 'status' | 'keylog' | 'custom' | 'logo' | 'image' | 'animation' | 'none';
+  /** Lines of a `custom` screen. */
   text?: string[];
-  logo?: string;
-  image?: string;
-  animation?: AnimationConfig;
-}
-
-export interface AnimationConfig {
-  source: string;       // Path to GIF/image file
-  frameDelay?: number; // ms between frames (default: 400)
-  loop?: boolean;      // Loop animation (default: true)
-  frames?: number;     // Number of frames to extract
+  font?: 'condensed' | 'mono' | 'pixel';
+  /** Height of the letters in pixels. Text that does not fit is drawn smaller. */
+  size?: 8 | 16 | 24 | 32 | 48;
+  /** `keys`: what is being typed, instead of only the last key. */
+  trail?: boolean;
+  /** `vertical` is 32 px wide and 128 px tall. */
+  orientation?: 'horizontal' | 'vertical';
+  /** Upside down. */
+  flip?: boolean;
+  /**
+   * `image` and `animation`: full-screen bitmaps in base64, 512 bytes each. One byte is 8
+   * vertical pixels, top one first, in rows as wide as the screen.
+   */
+  frames?: string[];
+  /** Milliseconds each frame stays (default: 100). */
+  frameDelay?: number;
 }
 
 export interface RGBConfig {

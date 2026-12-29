@@ -1,6 +1,6 @@
 export type {
   KeyCode, Layer, Keymap, KeymapConfig, KeyboardInfo,
-  OLEDConfig, OLEDDisplayConfig, AnimationConfig,
+  OLEDConfig, OLEDDisplayConfig,
   RGBConfig, ViaConfig, ConverterType,
   CompileOptions, CompileResult, FlashOptions, FlashResult,
   BootloaderInfo, BootloaderType, AppConfig,

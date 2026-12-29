@@ -32,6 +32,7 @@ Usa la carpeta `profiles/` del directorio donde lo ejecutás, igual que el resto
 | `GET`, `PUT`, `DELETE /api/profiles/:name` | Lee, reemplaza o borra |
 | `POST /api/keymap/validate` | `{ valid, errors, warnings }` |
 | `POST /api/keymap/source` | `keymap.c`, `rules.mk` y `config.h` que se generarían |
+| `POST /api/oled/preview` | Lo que mostraría una pantalla: `{ display, layerNames? }` devuelve `{ width, height, frameDelay, frames }`, con los cuadros en el formato de [OLED_CONFIG.md](../OLED_CONFIG.md) |
 | `GET /api/keyboard` | Si hay teclado y si acepta edición en vivo |
 | `GET /api/keyboard/layers?profile=` | Capas guardadas en el teclado. `profile` sirve para nombrar sus macros |
 | `PUT /api/keyboard/layers` | Escribe las capas de un keymap; devuelve `{ written, unchanged }` |

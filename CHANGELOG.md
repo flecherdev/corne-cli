@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-29
+
+### Added
+- Full-size OLED screens: the last key or what is being typed (`keys`), the layer (`layer`) and
+  the typing speed (`wpm`) in letters up to the whole height of the screen, with three fonts and
+  five sizes, horizontal or vertical. Includes ñ, accents and arrows.
+- Images and GIFs are now part of the profile and get into the firmware. Before, `image` and
+  `animation` screens stayed blank.
+- `oledConfig.clearKeysAfter` erases the keys on screen after some seconds.
+- `POST /api/oled/preview`: what a screen will show, for corne-web.
+
+### Changed
+- `status`, `keylog`, `custom` and `logo` screens use the new fonts. `font`, `size`,
+  `orientation` and `flip` can be set for each half.
+- `keymap edit` offers every kind of screen on both halves.
+
+### Fixed
+- The half without the USB cable did not know the layer, the keys, the speed or Caps Lock.
+- With one screen set to `none`, both halves showed the content of the other.
+- With custom text on both halves, both showed the text of the first.
+- `oledConfig.rotation` had no effect.
+
 ## [0.10.0] - 2026-12-28
 
 ### Changed
