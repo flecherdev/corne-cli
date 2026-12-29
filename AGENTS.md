@@ -163,6 +163,13 @@ those into a `config.h` with `#define TAPPING_TERM`/`#define PERMISSIVE_HOLD`, a
 `installKeymapCommand` writes it alongside `keymap.c`. Don't mod-tap `KC_ESC` —
 Vim needs it to respond instantly, and tap-hold's delay is noticeable there.
 
+## Spanish on a US layout
+
+`config.spanishAltGr: true` makes AltGr + N write ñ, AltGr + vowel write accents, and so on
+(table in `src/core/keymap/spanish.ts`). The firmware sends Windows Alt codes, so it only
+works on Windows, needs `keymap install` once, and leaves `'` and `"` free of dead keys.
+Every template turns it on, and a test requires it.
+
 ## VIA Support
 
 VIA lets you edit keymaps live from [caniusevia.com](https://caniusevia.com) without reflashing.
@@ -185,7 +192,7 @@ The CLI will prompt to enable VIA if not set in config and `--yes` is not passed
 
 With VIA firmware on the keyboard, `src/core/keyboard/via.ts` reads and writes its layers
 live, without reflashing. It is exposed through `corne serve` (`GET`/`PUT
-/api/keyboard/layers`), which corne-web uses. Only keys travel this way; macros, combos,
+/api/keyboard/layers`), which [corne-web](https://github.com/flecherdev/corne-web) uses. Only keys travel this way; macros, combos,
 OLED and tapping settings still need `keymap install`.
 
 ## Local API (`corne serve`)
@@ -235,7 +242,7 @@ Reference a macro from a key with `MACRO(<id>)` as the keycode, e.g.
 
 Combos accept `--term <ms>`, emitted as a per-combo `get_combo_term()`.
 
-Generated code: macros and keylog OLED capture share a single `process_record_user`
+Generated code: macros, keylog OLED capture and Spanish AltGr share a single `process_record_user`
 (see `KeymapGenerator.generateProcessRecordUser` in `generator.ts` — never add a second
 definition of that function). `keymapGenerator.getRequiredRulesMk(keymap)` returns every
 flag the keymap needs in `rules.mk`, VIA included.

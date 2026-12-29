@@ -3,6 +3,7 @@
 Esta carpeta se organiza en dos categorías:
 
 - **[`funcional/`](funcional/)** — qué hace cada feature y cómo usarla, pensada para quien usa el teclado/CLI día a día (vos, o un agente de IA operando el CLI en tu nombre).
+  - [PRIMEROS_PASOS.md](funcional/PRIMEROS_PASOS.md) — de cero a tener el teclado configurado, con la web o la terminal, y problemas frecuentes
   - [TEMPLATES.md](funcional/TEMPLATES.md) — qué trae cada template y cómo son sus capas
   - [EDITOR_KEYMAP.md](funcional/EDITOR_KEYMAP.md) — cómo editar teclas, macros, combos, y composición de modos
   - [MODOS_COMPUESTOS.md](funcional/MODOS_COMPUESTOS.md) — varios perfiles en un firmware, cambio de modo sin reflashear
@@ -10,7 +11,7 @@ Esta carpeta se organiza en dos categorías:
 - **[`tecnica/`](tecnica/)** — cómo está construido por dentro: arquitectura, decisiones de diseño, puntos de extensión. Pensada para quien va a tocar el código.
   - [HOME_ROW_MODS.md](tecnica/HOME_ROW_MODS.md) — referencia completa de mod-tap, TAPPING_TERM, PERMISSIVE_HOLD, debugging
   - [ARQUITECTURA_KEYMAP.md](tecnica/ARQUITECTURA_KEYMAP.md) — generador de keymap, validador, pipeline de compilación
-  - [API_LOCAL.md](tecnica/API_LOCAL.md) — `corne serve`: la API local que usa corne-web, y la edición en vivo por VIA
+  - [API_LOCAL.md](tecnica/API_LOCAL.md) — `corne serve`: la API local que usa [corne-web](https://github.com/flecherdev/corne-web), y la edición en vivo por VIA
 
 Los documentos existentes de antes de esta convención (animaciones OLED, setup de macOS, etc.) siguen sueltos en la raíz de `docs/` por ahora:
 

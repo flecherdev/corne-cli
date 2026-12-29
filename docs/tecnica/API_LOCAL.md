@@ -1,6 +1,6 @@
 # API local (`corne serve`)
 
-`corne serve` expone las funciones del CLI por HTTP para que una interfaz web (corne-web) o un script las use. Corre en tu PC, porque es la que tiene el teclado y QMK.
+`corne serve` expone las funciones del CLI por HTTP para que una interfaz web ([corne-web](https://github.com/flecherdev/corne-web)) o un script las use. Corre en tu PC, porque es la que tiene el teclado y QMK.
 
 ```bash
 corne serve                            # API en http://127.0.0.1:4242/api
@@ -53,7 +53,7 @@ La API puede flashear firmware, y cualquier web abierta en el navegador puede pe
 
 - Requiere un firmware con `VIA_ENABLE` y protocolo 12 o superior: los anteriores numeran distinto `MO`, `LT`, mod-taps, etc.
 - Se escribe solo lo que cambió, y cada tecla se relee para confirmar. El cambio es inmediato y queda en la EEPROM.
-- Solo cubre las teclas. Macros, combos, OLED y tiempos se compilan en el firmware y necesitan flashear.
+- Solo cubre las teclas. Macros, combos, OLED, tiempos y la ñ con AltGr (`spanishAltGr`) se compilan en el firmware y necesitan flashear.
 - La detección pregunta primero la cantidad de capas (`0x11`) y no la versión (`0x01`), porque un firmware con live-switch y sin VIA interpreta `0x01` como "saltá a la capa 0".
 
 Los tests simulan el teclado a nivel de `node-hid` (`tests/mocks/via-keyboard.mock.ts`). La ida y vuelta por USB solo se puede verificar con el teclado físico.

@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `keymap compose` avoids putting the mode selector over a key that opens a layer.
 
 ### Added
+- `config.spanishAltGr`: AltGr + N writes ñ, AltGr + vowel writes accents, plus ¿ ¡ ü ° « » €,
+  on Windows with a plain US layout and no dead keys. On in every template.
+- `corne serve` links to the corne-web repository, on start and in `--help`.
+- Docs: getting started guide with troubleshooting. The publishing and custom layout guides
+  now match how the project works.
 - `config.chordalHold` and `config.flowTapTerm`, and the `CW_TOGG` (Caps Word) keycode.
 
 ### Removed

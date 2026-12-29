@@ -57,7 +57,27 @@ En `designer`, `pixel-art` y `audio` esa capa se abre con el pulgar izquierdo de
 
 ## Ñ y acentos
 
-AltGr escribe `ñ á é í ó ú ü ¿ ¡` si el sistema usa la distribución **Estados Unidos (Internacional)**: AltGr + N, AltGr + A, y así. En Linux es `altgr-intl`. Los signos de los templates suponen distribución de Estados Unidos; con Español o Latinoamericano salen otros caracteres.
+Con Windows en inglés (Estados Unidos), mantené AltGr y tocá la letra:
+
+| AltGr + | Escribe | Con Shift |
+|---|---|---|
+| N | ñ | Ñ |
+| A E I O U | á é í ó ú | Á É Í Ó Ú |
+| Y | ü | Ü |
+| / | ¿ | |
+| . (o 1) | ¡ | |
+| ; | ° | |
+| ' | « | » |
+| 5 | € | |
+
+Lo hace el firmware, así que no hay que cambiar la distribución de Windows y las comillas siguen saliendo al instante. El resto de las teclas con AltGr funcionan como Alt derecho.
+
+- **Hay que instalar el firmware una vez.** Aplicar las teclas en vivo no alcanza.
+- **Es solo para Windows.** Manda los códigos Alt + número (Alt + 0241 es la ñ). En macOS o Linux, o si ya usás la distribución Estados Unidos (Internacional), apagalo con `"spanishAltGr": false` en `config`.
+- **En un perfil que ya tenías**, agregá `"spanishAltGr": true` en `config`, o marcá la opción en Ajustes de corne-web. El perfil tiene que tener la tecla `KC_RALT`.
+- En programas que no aceptan códigos Alt, como algunos juegos o escritorios remotos, puede no escribir nada.
+
+Los signos de los templates suponen distribución de Estados Unidos. Con Español o Latinoamericano salen otros caracteres.
 
 ## Detalles por template
 
