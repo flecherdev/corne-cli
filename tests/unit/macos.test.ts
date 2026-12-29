@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const child_process = require('child_process');
 
 describe('macos setup --yes', () => {
@@ -14,6 +15,7 @@ describe('macos setup --yes', () => {
   });
 
   it('runs brew --version and brew install when autoYes is true', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { macosSetupCommand } = require('../../src/commands/macos');
     await expect(macosSetupCommand(true)).resolves.not.toThrow();
   }, 20000);

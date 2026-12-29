@@ -4,11 +4,26 @@ import fs from 'fs/promises';
 import path from 'path';
 import { Keymap } from '../../types';
 
+// Names become file names and QMK keymap folder names, so nothing that can leave the
+// profiles directory or that Windows rejects is allowed.
+const PROFILE_NAME_RE = /^[\p{L}\p{N}_][\p{L}\p{N}_. -]{0,63}$/u;
+
+export function isValidProfileName(name: string): boolean {
+  return typeof name === 'string' && PROFILE_NAME_RE.test(name) && !/[. ]$/.test(name);
+}
+
 export class ProfileManager {
   private profilesDir: string;
 
   constructor(profilesDir: string = './profiles') {
     this.profilesDir = profilesDir;
+  }
+
+  private pathFor(name: string): string {
+    if (!isValidProfileName(name)) {
+      throw new Error(`Invalid profile name "${name}"`);
+    }
+    return path.join(this.profilesDir, `${name}.json`);
   }
 
   /**
@@ -29,7 +44,7 @@ export class ProfileManager {
     await this.init();
     
     try {
-      const filePath = path.join(this.profilesDir, `${keymap.name}.json`);
+      const filePath = this.pathFor(keymap.name);
       const data = JSON.stringify(keymap, null, 2);
       await fs.writeFile(filePath, data, 'utf-8');
     } catch (error) {
@@ -42,9 +57,10 @@ export class ProfileManager {
    */
   async load(name: string): Promise<Keymap> {
     try {
-      const filePath = path.join(this.profilesDir, `${name}.json`);
+      const filePath = this.pathFor(name);
       const data = await fs.readFile(filePath, 'utf-8');
-      return JSON.parse(data);
+      // The file name wins, so saving always goes back to the file it came from.
+      return { ...(JSON.parse(data) as Keymap), name };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         throw new Error(`Profile "${name}" not found`);
@@ -63,7 +79,7 @@ export class ProfileManager {
       const files = await fs.readdir(this.profilesDir);
       return files
         .filter(f => f.endsWith('.json'))
-        .map(f => f.replace('.json', ''))
+        .map(f => f.replace(/\.json$/, ''))
         .sort();
     } catch (error) {
       throw new Error(`Failed to list profiles: ${(error as Error).message}`);
@@ -75,7 +91,7 @@ export class ProfileManager {
    */
   async delete(name: string): Promise<void> {
     try {
-      const filePath = path.join(this.profilesDir, `${name}.json`);
+      const filePath = this.pathFor(name);
       await fs.unlink(filePath);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
@@ -90,7 +106,7 @@ export class ProfileManager {
    */
   async exists(name: string): Promise<boolean> {
     try {
-      const filePath = path.join(this.profilesDir, `${name}.json`);
+      const filePath = this.pathFor(name);
       await fs.access(filePath);
       return true;
     } catch {

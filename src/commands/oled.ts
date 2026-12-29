@@ -385,7 +385,7 @@ export async function previewOLEDTemplatesCommand(): Promise<void> {
   });
 
   console.log(chalk.yellow('\nUse these templates when creating a keymap with:'));
-  console.log(chalk.gray('  corne-cli keymap:create <name> --template qwerty\n'));
+  console.log(chalk.gray('  corne-cli keymap create <name> --template qwerty\n'));
 }
 
 /**
@@ -457,7 +457,7 @@ export async function oledWizardCommand(): Promise<void> {
 
     case 'configure':
       console.log(chalk.yellow('\nTo configure OLED for an existing keymap, use:'));
-      console.log(chalk.gray('  corne-cli keymap:edit <keymap-name>\n'));
+      console.log(chalk.gray('  corne-cli keymap edit <keymap-name>\n'));
       break;
   }
 }

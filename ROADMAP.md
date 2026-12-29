@@ -80,9 +80,12 @@ an older draft of this file said otherwise.
 - `keymap install --via` (or `config.via.enabled` in the profile) generates
   `VIA_ENABLE`/`via.h` so the keyboard can be remapped from
   [caniusevia.com](https://caniusevia.com) after flashing.
-- **Not implemented**: a CLI-side VIA HID protocol client (`via:sync`-style instant
-  terminal push). Editing happens on the JSON profile and takes effect after the next
-  `keymap install`.
+- VIA HID client (`src/core/keyboard/via.ts`): reads and writes the keyboard's layers
+  live. Exposed through the local API; there is no dedicated terminal command yet.
+
+### Local API
+- `corne serve`: profiles, live key editing and firmware builds over HTTP on localhost,
+  for the separate corne-web interface. See `docs/tecnica/API_LOCAL.md`.
 
 ### Composed modes
 - `keymap compose <name> --modes a,b,c`: merges several profiles/templates into one
@@ -98,10 +101,9 @@ an older draft of this file said otherwise.
 
 ## In progress / known gaps
 
-- **VIA live sync from the terminal** — currently just an idea, no code started. If
-  picked up, scope is a real VIA HID protocol client, not just more CLI flags.
-- **ESLint debt** — ~19 pre-existing errors, mostly unused vars/`require()` in test
-  files (see `AGENTS.md` → Common Errors). Not blocking, but worth chipping away at.
+- **OLED settings that still do nothing** — `oledConfig.rotation` and the `image` /
+  `animation` display types are accepted in profiles but generate no code.
+- **ESLint warnings** — no errors left; missing return types and `any` remain.
 - **Legacy flat docs** — `docs/*.md` written before the `funcional/`/`tecnica/`
   split (OLED, macOS setup, GIF animations, etc.) still live loose at the root of
   `docs/`; migrating them is tracked but not scheduled.
@@ -110,7 +112,7 @@ an older draft of this file said otherwise.
 - RGB/underglow support.
 - Linux packaging (apt/AUR).
 - A real-hardware test pass for Linux volume detection and composed-mode Raw HID
-  switching (both currently verified only via mocked `node-hid`/`child_process` in
+  switching and VIA editing (currently verified only via mocked `node-hid`/`child_process` in
   `npm test`).
 
 ## Contributing

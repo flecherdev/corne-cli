@@ -136,7 +136,7 @@ export async function deviceInfoCommand(): Promise<void> {
 
     // Show helpful tips
     console.log(chalk.gray('Tip: Run this command while in bootloader mode to verify detection'));
-    console.log(chalk.gray('Use: corne-cli flash <firmware.hex> to flash firmware\n'));
+    console.log(chalk.gray('Use: corne-cli keymap flash to copy the latest UF2\n'));
 
   } catch (error) {
     spinner.fail('Failed to scan devices');

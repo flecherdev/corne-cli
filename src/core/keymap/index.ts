@@ -1,5 +1,6 @@
 // Keymap module exports
 
+export * from './keycodes';
 export * from './manager';
 export * from './validator';
 export * from './oled';

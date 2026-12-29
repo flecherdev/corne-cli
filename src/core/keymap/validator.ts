@@ -1,113 +1,8 @@
 // Keymap validator
 
-import { Keymap, MacroDefinition, ComboDefinition, ValidationResult } from '../../types';
-
-// QMK key codes reference (subset - most common ones)
-const VALID_KEYCODES = new Set([
-  // Letters
-  'KC_A', 'KC_B', 'KC_C', 'KC_D', 'KC_E', 'KC_F', 'KC_G', 'KC_H',
-  'KC_I', 'KC_J', 'KC_K', 'KC_L', 'KC_M', 'KC_N', 'KC_O', 'KC_P',
-  'KC_Q', 'KC_R', 'KC_S', 'KC_T', 'KC_U', 'KC_V', 'KC_W', 'KC_X',
-  'KC_Y', 'KC_Z',
-
-  // Numbers
-  'KC_1', 'KC_2', 'KC_3', 'KC_4', 'KC_5', 'KC_6', 'KC_7', 'KC_8',
-  'KC_9', 'KC_0',
-
-  // Modifiers
-  'KC_LCTL', 'KC_LSFT', 'KC_LALT', 'KC_LGUI',
-  'KC_RCTL', 'KC_RSFT', 'KC_RALT', 'KC_RGUI',
-
-  // Special keys
-  'KC_ESC', 'KC_TAB', 'KC_ENT', 'KC_BSPC', 'KC_DEL', 'KC_SPC',
-  'KC_MINS', 'KC_EQL', 'KC_LBRC', 'KC_RBRC', 'KC_BSLS',
-  'KC_SCLN', 'KC_QUOT', 'KC_GRV', 'KC_COMM', 'KC_DOT', 'KC_SLSH',
-  'KC_TILD', 'KC_EXLM', 'KC_AT', 'KC_HASH', 'KC_DLR', 'KC_PERC',
-  'KC_CIRC', 'KC_AMPR', 'KC_ASTR', 'KC_LPRN', 'KC_RPRN',
-  'KC_LCBR', 'KC_RCBR', 'KC_PIPE', 'KC_UNDS', 'KC_PLUS',
-  'KC_COLN', 'KC_QUES',
-
-  // Function keys
-  'KC_F1', 'KC_F2', 'KC_F3', 'KC_F4', 'KC_F5', 'KC_F6',
-  'KC_F7', 'KC_F8', 'KC_F9', 'KC_F10', 'KC_F11', 'KC_F12',
-
-  // Navigation
-  'KC_UP', 'KC_DOWN', 'KC_LEFT', 'KC_RIGHT', 'KC_RGHT',
-  'KC_HOME', 'KC_END', 'KC_PGUP', 'KC_PGDN',
-  'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_INS',
-
-  // Special
-  'KC_CAPS', 'KC_NLCK',
-  'KC_TRNS', // Transparent
-  'KC_NO',   // No operation
-
-  // Numpad
-  'KC_PENT', 'KC_PMNS', 'KC_PPLS', 'KC_PAST', 'KC_PSLS',
-  'KC_P1', 'KC_P2', 'KC_P3', 'KC_P4', 'KC_P5',
-  'KC_P6', 'KC_P7', 'KC_P8', 'KC_P9', 'KC_P0', 'KC_PDOT',
-
-  // Media
-  'KC_MUTE', 'KC_VOLU', 'KC_VOLD',
-  'KC_MPLY', 'KC_MSTP', 'KC_MPRV', 'KC_MNXT',
-
-  // Special QMK
-  'KC_LCAG', 'RESET', 'EEP_RST',
-  '_______', 'XXXXXXX',
-]);
-
-/**
- * Check if a key code is valid QMK syntax. Standalone so it can be reused
- * outside the validator (e.g. the interactive key editor) without duplicating
- * the keycode table.
- */
-export function isValidKeycode(code: string): boolean {
-  if (VALID_KEYCODES.has(code)) {
-    return true;
-  }
-
-  // Layer tap: LT(layer, key)
-  if (/^LT\(\d+,\s*KC_[A-Z0-9_]+\)$/.test(code)) {
-    return true;
-  }
-
-  // Mod-tap: MT(mod, key) or shortcuts like LCTL_T(KC_ESC)
-  if (/^(MT|LCTL_T|LSFT_T|LALT_T|LGUI_T|RCTL_T|RSFT_T|RALT_T|RGUI_T)\([^)]+\)$/.test(code)) {
-    return true;
-  }
-
-  // Momentary layer: MO(layer)
-  if (/^MO\(\d+\)$/.test(code)) {
-    return true;
-  }
-
-  // Toggle layer: TG(layer) or TO(layer), or one-shot layer: OSL(layer)
-  if (/^T[GO]\(\d+\)$/.test(code) || /^OSL\(\d+\)$/.test(code)) {
-    return true;
-  }
-
-  // Tap toggle: TT(layer)
-  if (/^TT\(\d+\)$/.test(code)) {
-    return true;
-  }
-
-  // Macro reference: MACRO(id) - id validity against defined macros is checked separately
-  if (/^MACRO\([A-Za-z0-9_]+\)$/.test(code)) {
-    return true;
-  }
-
-  // QMK modifier-wrapped keycode, e.g. LCTL(KC_S) for Ctrl+S, or one level of
-  // nesting for two-modifier combos like LSFT(LCTL(KC_Z)) for Ctrl+Shift+Z
-  if (/^(?:LCTL|LSFT|LALT|LGUI|RCTL|RSFT|RALT|RGUI)\((?:(?:LCTL|LSFT|LALT|LGUI|RCTL|RSFT|RALT|RGUI)\(KC_[A-Za-z0-9_]+\)|KC_[A-Za-z0-9_]+)\)$/i.test(code)) {
-    return true;
-  }
-
-  // Allow custom key codes
-  if (code.startsWith('CUSTOM_')) {
-    return true;
-  }
-
-  return false;
-}
+import { Keymap, MacroDefinition, ComboDefinition, OLEDConfig, ValidationResult } from '../../types';
+import { isValidKeycode, macroIdOf } from './keycodes';
+import { isValidProfileName } from './manager';
 
 export class KeymapValidator {
   /**
@@ -120,6 +15,8 @@ export class KeymapValidator {
     // Check basic structure
     if (!keymap.name || keymap.name.trim() === '') {
       errors.push('Keymap must have a name');
+    } else if (!isValidProfileName(keymap.name)) {
+      errors.push(`Invalid keymap name "${keymap.name}": use letters, numbers, "-", "_", "." or spaces`);
     }
 
     if (!keymap.layers || keymap.layers.length === 0) {
@@ -148,7 +45,7 @@ export class KeymapValidator {
         // Validate individual key codes
         const flatKeys = layer.keys.flat();
         for (const key of flatKeys) {
-          if (!this.isValidKeyCode(key)) {
+          if (!isValidKeycode(key)) {
             warnings.push(`Unknown key code in layer "${layer.name}": ${key}`);
           }
         }
@@ -165,15 +62,21 @@ export class KeymapValidator {
     const macroIds = new Set<string>();
     if (keymap.macros) {
       errors.push(...this.validateMacros(keymap.macros, macroIds));
+      for (const macro of keymap.macros) {
+        // SEND_STRING types key by key and only knows the characters of a US keyboard.
+        if (/[^\t\n\r\x20-\x7e]/.test(macro.text ?? '')) {
+          warnings.push(`Macro "${macro.id}" has characters QMK cannot type (accents, ñ, emoji)`);
+        }
+      }
     }
 
     if (keymap.layers) {
       for (const layer of keymap.layers) {
         if (!layer.keys || !Array.isArray(layer.keys)) continue;
         for (const key of layer.keys.flat()) {
-          const match = /^MACRO\(([A-Za-z0-9_]+)\)$/.exec(key);
-          if (match && !macroIds.has(match[1])) {
-            errors.push(`Layer "${layer.name}" references undefined macro "${match[1]}"`);
+          const macroId = macroIdOf(key);
+          if (macroId !== null && !macroIds.has(macroId)) {
+            errors.push(`Layer "${layer.name}" references undefined macro "${macroId}"`);
           }
         }
       }
@@ -189,13 +92,6 @@ export class KeymapValidator {
       errors,
       warnings,
     };
-  }
-
-  /**
-   * Check if a key code is valid
-   */
-  private isValidKeyCode(code: string): boolean {
-    return isValidKeycode(code);
   }
 
   /**
@@ -274,7 +170,7 @@ export class KeymapValidator {
   /**
    * Validate OLED configuration
    */
-  private validateOLEDConfig(config: any): string[] {
+  private validateOLEDConfig(config: OLEDConfig): string[] {
     const warnings: string[] = [];
 
     if (config.leftDisplay?.type === 'custom' && !config.leftDisplay.content && !config.leftDisplay.text) {

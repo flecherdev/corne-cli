@@ -646,4 +646,65 @@ describe('KeymapGenerator', () => {
       expect(result).not.toContain('RAW_ENABLE');
     });
   });
+
+  describe('features that need more than keymap.c', () => {
+    const oled = (type: 'status' | 'keylog'): Keymap['config'] => ({
+      oledConfig: { enabled: true, leftDisplay: { type }, rightDisplay: { type: 'none' }, timeout: 30 },
+    });
+
+    it('hooks via_command_kb instead of redefining raw_hid_receive when VIA is on', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        config: { liveSwitch: { enabled: true }, via: { enabled: true } },
+      };
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+      expect(result).toContain('bool via_command_kb(uint8_t *data, uint8_t length)');
+      expect(result).not.toContain('void raw_hid_receive');
+    });
+
+    it('raises the VIA layer limit only when the keymap exceeds it', () => {
+      const config = { via: { enabled: true } };
+      expect(generator.getConfigH({ name: 't', layers: new Array(4).fill(SIMPLE_LAYER), config })).toBeNull();
+      expect(generator.getConfigH({ name: 't', layers: new Array(5).fill(SIMPLE_LAYER), config })).toContain(
+        '#define DYNAMIC_KEYMAP_LAYER_COUNT 5'
+      );
+    });
+
+    it('applies the per-combo term', () => {
+      const keymap: Keymap = {
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        combos: [
+          { name: 'a', keys: ['KC_Q', 'KC_W'], output: 'KC_ESC', term: 30 },
+          { name: 'b', keys: ['KC_A', 'KC_S'], output: 'KC_TAB' },
+        ],
+      };
+      expect(generator.getConfigH(keymap)).toContain('#define COMBO_TERM_PER_COMBO');
+      const result = generator.generate(keymap, { keyboard: 'crkbd' });
+      expect(result).toContain('case COMBO_0: return 30;');
+      expect(result).not.toContain('case COMBO_1');
+    });
+
+    it('enables the QMK features that keys and displays rely on', () => {
+      const mouseLayer = { name: 'Mouse', keys: [['KC_WH_U']] };
+      expect(generator.getRequiredRulesMk({ name: 't', layers: [mouseLayer] })).toEqual(['MOUSEKEY_ENABLE = yes']);
+      expect(generator.getRequiredRulesMk({ name: 't', layers: [SIMPLE_LAYER], config: oled('status') })).toEqual([
+        'WPM_ENABLE = yes',
+      ]);
+      expect(generator.getRequiredRulesMk({ name: 't', layers: [SIMPLE_LAYER], config: oled('keylog') })).toEqual([
+        'KEYCODE_STRING_ENABLE = yes',
+      ]);
+      expect(generator.getConfigH({ name: 't', layers: [SIMPLE_LAYER], config: oled('status') })).toContain(
+        '#define OLED_TIMEOUT 30000'
+      );
+    });
+
+    it('keeps profile text from breaking out of C strings and comments', () => {
+      const layer = { ...SIMPLE_LAYER, name: 'a"b\\c\nd' };
+      const result = generator.generate({ name: 'test', layers: [layer], config: oled('status') }, { keyboard: 'crkbd' });
+      expect(result).toContain('PSTR("a\\"b\\\\c\\nd")');
+      expect(result).toContain('// Layer 0: a"b\\c d');
+    });
+  });
 });

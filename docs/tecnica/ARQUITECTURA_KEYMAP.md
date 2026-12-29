@@ -5,7 +5,8 @@ Cómo un perfil JSON (`profiles/*.json` / `templates/*.json`) se convierte en `k
 ## Módulos (`src/core/keymap/`)
 
 - **`manager.ts`** (`ProfileManager`) — lee/escribe perfiles JSON en `profiles/`.
-- **`validator.ts`** (`KeymapValidator`) — valida forma del `Keymap` antes de generar. También expone `isValidKeycode()` como función standalone (no solo método privado) para que el editor interactivo la reuse sin duplicar la tabla de keycodes.
+- **`keycodes.ts`** — única tabla de keycodes. De ahí salen la validación (`isValidKeycode`), el C (`toQmkSource`), los valores de 16 bits que usa VIA (`encodeKeycode`/`decodeKeycode`) y el catálogo para interfaces (`KEYCODE_CATALOG`). También traduce nombres que QMK eliminó (`RESET` → `QK_BOOT`, `KC_WH_U` → `MS_WHLU`...).
+- **`validator.ts`** (`KeymapValidator`) — valida el `Keymap` antes de generar.
 - **`layout.ts`** — única fuente de verdad de la forma física del Corne (3 filas de 6+6 + thumb cluster 3+3, 42 posiciones en el mismo orden que `Layer.keys.flat()`). `renderLayerShape()` es el renderer que usan tanto `keymap preview` como el editor interactivo, para que nunca queden desincronizados. `getFlatKey`/`setFlatKey`/`rowColFromIndex` son la única forma sancionada de leer/escribir una tecla por posición plana (los rows tienen largos distintos: 12/12/12/6).
 - **`generator.ts`** (`KeymapGenerator`) — genera el C real.
 - **`converter.ts`** — orquesta validar → generar → escribir a archivo.
@@ -18,7 +19,7 @@ Cómo un perfil JSON (`profiles/*.json` / `templates/*.json`) se convierte en `k
 - `generateProcessRecordUser()` — **una sola** función `process_record_user` que combina el `switch` de macros (`SEND_STRING` o `tap_code16` por cada keycode de la secuencia) con la captura de keylog para OLED. Antes de esto, `generateOledConfig()` definía su propio `process_record_user` — si algún día se agrega una tercera feature que necesite ese hook, tiene que sumarse acá, **nunca** crear una segunda definición de la función (no compila en C).
 - `generateCombos()` — `enum combos`, un array `PROGMEM` de keycodes por combo, y `key_combos[]` con `COMBO(...)`.
 
-`KeymapGenerator.getRequiredRulesMk(keymap)` devuelve las líneas de `rules.mk` que hacen falta más allá de lo que ya gestiona VIA (hoy: `COMBO_ENABLE = yes` si hay combos). `installKeymapCommand` (`src/commands/keymap.ts`) junta esas líneas con las de VIA en un solo `rules.mk`, en vez de pisarlo — antes solo VIA escribía ese archivo.
+`KeymapGenerator.getRequiredRulesMk(keymap)` devuelve todas las líneas de `rules.mk` (VIA, combos, Raw HID, mouse, WPM, nombres de teclas) y `getConfigH(keymap)` el `config.h`. `writeKeymapSources()` (`src/core/firmware/builder.ts`) escribe los tres archivos, borra los generados que ya no hacen falta y renombra a `.bak` los que hayas escrito a mano.
 
 ## Keycodes con modificador: `LCTL(KC_X)`, `LSFT(LCTL(KC_X))`
 
@@ -26,9 +27,7 @@ QMK soporta atajos tipo `LCTL(KC_S)` (Ctrl+S) directamente como C válido, y ani
 
 **Bug que existía y se corrigió**: `normalizeKeycode()` no reconocía esta sintaxis, y como no coincidía con ninguna rama, caía silenciosamente en `return 'KC_NO'` — es decir, cualquier tecla con `LCTL(...)` en el JSON se convertía en una tecla sin función en el firmware compilado, sin ningún error visible (el validador solo tiraba un *warning* de "keycode desconocido", no bloqueaba). Afectaba a varios templates que ya usaban ese patrón (`audio`, `writer`, el `designer` viejo).
 
-Ahora `normalizeKeycode()` y `isValidKeycode()` reconocen `MOD(KC_X)` y `MOD(MOD(KC_X))` (un nivel de anidado) vía regex y lo pasan verbatim — son 8 modificadores válidos: `LCTL LSFT LALT LGUI RCTL RSFT RALT RGUI`. Si en algún momento hace falta más de un nivel de anidado (raro, QMK lo soporta pero no hay caso de uso real hoy), extender el regex en `generator.ts` y `validator.ts` en paralelo — están duplicados a propósito porque cumplen roles distintos (uno genera C, el otro valida antes de guardar) y no comparten import.
-
-**Bug hermano, mismo mecanismo**: `normalizeKeycode()` reconocía `MO(1)`–`MO(5)`, `TT(1)`–`TT(5)`, `TG(1)`–`TG(5)` porque eran entradas literales hardcodeadas en el `Map` de keycodes — cualquier número fuera de ese rango (o `TO(n)`/`OSL(n)`/`LT(n, KC_X)`, que el validador sí aceptaba) también caía en `KC_NO` en silencio. Salió a la luz al construir el composer de modos (ver más abajo), que necesita `MO`/`TO`/`TG` con números de capa arbitrarios. Se agregó un regex genérico (`/^(MO|TT|TG|TO|OSL)\(\d+\)$/` y el equivalente para `LT`) que cubre cualquier número, dejando las entradas 1-5 del `Map` como redundantes pero inofensivas.
+Pasó lo mismo con `MO(n)` de capas mayores a 5 y con los mod-tap: el validador y el generador tenían cada uno su tabla, y cuando divergían la tecla quedaba muerta sin aviso. Por eso ahora las dos cosas salen de `keycodes.ts`, y `writeKeymapSources()` se niega a generar firmware si queda algún keycode sin traducción (`findUntranslatableKeycodes()`).
 
 ## Composer de modos (`composer.ts`)
 
@@ -66,7 +65,7 @@ void raw_hid_receive(uint8_t *data, uint8_t length) {
     if (data[0] == 0x01) {
         layer_move(data[1]);
     }
-    uint8_t response[RAW_EPSIZE] = {0};
+    uint8_t response[32] = {0};
     response[0] = data[0];
     response[1] = data[1];
     raw_hid_send(response, length);
@@ -74,9 +73,11 @@ void raw_hid_receive(uint8_t *data, uint8_t length) {
 #endif
 ```
 
+Con VIA activado cambia: VIA ya define `raw_hid_receive()` y usa `0x01` para su versión, así que el generador emite `via_command_kb()` y escucha en `0xC0`. `switchLayer()` prueba `0x01` y, si contesta VIA, repite con `0xC0`.
+
 Protocolo de un byte: `data[0] == 0x01` es el único comando (`CMD_SWITCH_LAYER`), `data[1]` es la capa destino. El handler siempre responde (eco del comando + capa) para que el CLI confirme que se aplicó.
 
-**CLI** (`livesync.ts`):
+**CLI** (`livesync.ts`, sobre el canal de `src/core/keyboard/rawhid.ts`):
 - `findRawHidDevice()` recorre `node-hid`'s `devices()` filtrando por `usagePage === 0xFF60 && usage === 0x61` (el usage page/id por defecto de Raw HID en QMK) **y** `isCorneKeyboard(vendorId, productId)` (reusa `src/core/bootloader/constants.ts`, para no hablarle por error a otro teclado QMK con Raw HID conectado al mismo tiempo). Un mismo teclado físico expone varias interfaces HID (la de teclado normal + esta), por eso hace falta filtrar por usage page, no alcanza con el VID/PID.
 - `switchLayer()` abre el device y escribe `[0x00, 0x01, <capa>, 0, ...]` — 33 bytes: el primer byte es el Report Id (`0x00`, este dispositivo no usa reports numerados — ver el README de `node-hid`, sección `device.write()`), los otros 32 son el payload (`RAW_EPSIZE`). Después hace `readTimeout()` esperando el eco. La respuesta puede venir con o sin ese byte de Report Id de vuelta según plataforma/driver, así que se acepta tanto 32 como 33 bytes de largo antes de comparar.
 

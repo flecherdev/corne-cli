@@ -41,7 +41,7 @@ export class WPMAnimationGenerator {
   /**
    * Generate complete QMK C code for WPM animations
    */
-  generateQMKCode(animationSet: WPMAnimationSet, animationName: string = 'wpm_animation'): string {
+  generateQMKCode(animationSet: WPMAnimationSet, _animationName: string = 'wpm_animation'): string {
     const lines: string[] = [];
 
     // Header comments
@@ -150,7 +150,6 @@ export class WPMAnimationGenerator {
    */
   private generateAnimationFrames(frames: Buffer[], frameDelay: number, animationName: string): string {
     const lines: string[] = [];
-    const _frameSize = (this.width * this.height) / 8;
 
     lines.push(`// ${animationName} - ${frames.length} frames @ ${frameDelay}ms`);
     lines.push(`static const char PROGMEM ${animationName}[${frames.length}][OLED_SIZE] = {`);

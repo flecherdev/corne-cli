@@ -1,5 +1,6 @@
 // Bundled template helper tests
 
+import { keymapGenerator } from '../../../src/core/keymap/generator';
 import { listBundledTemplates, loadBundledTemplate, getTemplatesDir } from '../../../src/core/keymap/templates';
 
 describe('bundled templates', () => {
@@ -27,5 +28,12 @@ describe('bundled templates', () => {
 
   it('rejects when the template does not exist', async () => {
     await expect(loadBundledTemplate('does-not-exist')).rejects.toThrow();
+  });
+
+  it('only uses keycodes QMK knows, so none becomes a dead key', async () => {
+    const templates = (await listBundledTemplates()).filter((t) => t.layerNames.length > 0);
+    for (const { name } of templates) {
+      expect([name, keymapGenerator.findUntranslatableKeycodes(await loadBundledTemplate(name))]).toEqual([name, []]);
+    }
   });
 });

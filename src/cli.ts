@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 
-import { Command } from 'commander';
+import { Command, CommanderError } from 'commander';
 import chalk from 'chalk';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { deviceInfoCommand, waitForBootloaderCommand } from './commands/device';
 import { registerKeymapCommands } from './commands/keymap';
 import { registerOLEDCommands } from './commands/oled';
+import { registerServeCommand } from './commands/serve';
 import { registerSetupCommand } from './commands/setup';
 import { registerTemplateCommands } from './commands/templates';
 import macosSetupCommand from './commands/macos';
@@ -45,6 +46,7 @@ registerKeymapCommands(program);
 registerOLEDCommands(program);
 registerSetupCommand(program);
 registerTemplateCommands(program);
+registerServeCommand(program, packageJson.version);
 
 // macOS helper
 program
@@ -61,10 +63,8 @@ program.exitOverride();
 try {
   program.parse();
 } catch (error) {
-  const err = error as { code?: string; message?: string };
-  if (err.code === 'commander.help') {
-    process.exit(0);
-  }
-  console.error(chalk.red(`\n✗ ${err.message}\n`));
+  // Commander already printed the message; --help and --version end up here with 0.
+  if (error instanceof CommanderError) process.exit(error.exitCode);
+  console.error(chalk.red(`\n✗ ${(error as Error).message}\n`));
   process.exit(1);
 }

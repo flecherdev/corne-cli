@@ -28,10 +28,14 @@ src/
 │   ├── device.ts    # USB device detection
 │   ├── setup.ts     # Setup wizard
 │   ├── templates.ts # Template apply/list
+│   ├── serve.ts     # `corne serve`: local HTTP API
 │   └── macos.ts     # macOS QMK setup
 ├── core/
-│   ├── bootloader/  # HID detection, flashing logic
+│   ├── bootloader/  # HID detection, bootloader volume
+│   ├── firmware/    # Generate sources, run QMK, copy the UF2 (no prompts, no console)
+│   ├── keyboard/    # Raw HID channel + VIA client (live key editing)
 │   └── keymap/      # Generator, Manager, Validator, Converter, Layout
+├── server/          # HTTP layer over core (routes, jobs, access control)
 └── types/           # TypeScript interfaces
 tests/
 └── unit/            # Generator, validator, layout, detector, etc.
@@ -77,7 +81,7 @@ for scripts/agents.
 ## Common Errors
 
 1. **TypeScript strict**: Uses `strict: true` in tsconfig.json
-2. **ESLint**: ~19 errors remain (mostly in tests). Prefer `unknown` over `any`
+2. **ESLint**: 0 errors expected (warnings remain). Prefer `unknown` over `any`
 3. **Case declarations**: Wrap lexical declarations in `case` blocks with `{}`
 
 ## Testing
@@ -146,12 +150,10 @@ The layout macro is also auto-detected from keyboard name. Custom layouts can ov
 Mod-tap keycodes (`LGUI_T(KC_A)`, `LALT_T(KC_S)`, `LCTL_T(KC_D)`, `LSFT_T(KC_F)`,
 mirrored `RSFT_T`/`RCTL_T`/`RALT_T`/`RGUI_T`) let a key send a letter on tap and act
 as a modifier on hold — the `dev` template uses this on A/S/D/F and J/K/L/;.
-`KeymapValidator.isValidKeycode` and `KeymapGenerator.normalizeKeycode`
-(`src/core/keymap/generator.ts`) both special-case the same mod-tap regex; if you
-add a new mod-tap variant, update both or the validator will accept a keycode the
-generator silently turns into `KC_NO` (this exact bug shipped silently until the
-`dev` template surfaced it — there's a regression test for it in
-`generator.test.ts`).
+All keycode knowledge lives in `src/core/keymap/keycodes.ts` (validation, C source, VIA
+values, labels). Add new keycodes there only: the validator and the generator used to
+keep separate tables, and every time they diverged a key silently became `KC_NO`.
+`writeKeymapSources()` now refuses to build a keymap with untranslatable keycodes.
 
 For mod-tap to feel right instead of misfiring on fast rolls, set
 `config.tappingTerm` (ms; 170-200 is a reasonable start) and
@@ -180,10 +182,17 @@ The CLI will prompt to enable VIA if not set in config and `--yes` is not passed
 - `rules.mk`: `VIA_ENABLE = yes`, `LTO_ENABLE = yes`, `VIA_INSECURE = yes`
 - `keymap.c`: `#include "via.h"`
 
-Note: this is firmware-side VIA (edit from the [VIA web app](https://caniusevia.com) after
-flashing). The CLI does not yet speak the VIA HID protocol itself — there is no live,
-no-reflash sync from the terminal. Editing happens on the JSON profile (interactively or
-via the commands below) and takes effect after `keymap install`.
+With VIA firmware on the keyboard, `src/core/keyboard/via.ts` reads and writes its layers
+live, without reflashing. It is exposed through `corne serve` (`GET`/`PUT
+/api/keyboard/layers`), which corne-web uses. Only keys travel this way; macros, combos,
+OLED and tapping settings still need `keymap install`.
+
+## Local API (`corne serve`)
+
+`corne serve [--port 4242] [--web <dir>] [--origin <url>]` exposes `src/core` over HTTP on
+127.0.0.1. Contract, access control and VIA details:
+[docs/tecnica/API_LOCAL.md](docs/tecnica/API_LOCAL.md). Changing a route or a response
+shape is a breaking change for the separate corne-web repository.
 
 ## Keys, Macros & Combos
 
@@ -223,11 +232,12 @@ corne keymap show miclayout --json
 Reference a macro from a key with `MACRO(<id>)` as the keycode, e.g.
 `corne keymap set-key miclayout --layer 0 --pos 5 --code "MACRO(M0)"`.
 
+Combos accept `--term <ms>`, emitted as a per-combo `get_combo_term()`.
+
 Generated code: macros and keylog OLED capture share a single `process_record_user`
 (see `KeymapGenerator.generateProcessRecordUser` in `generator.ts` — never add a second
-definition of that function). Combos require `COMBO_ENABLE = yes` in `rules.mk`;
-`installKeymapCommand` gets this from `keymapGenerator.getRequiredRulesMk(keymap)` and
-merges it with the VIA flags instead of overwriting the file.
+definition of that function). `keymapGenerator.getRequiredRulesMk(keymap)` returns every
+flag the keymap needs in `rules.mk`, VIA included.
 
 ## Composed modes (multiple roles, one firmware)
 
