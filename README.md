@@ -82,7 +82,13 @@ corne-cli serve --origin http://192.168.1.10:8092
 With VIA firmware on the keyboard, key changes apply instantly, without reflashing.
 Endpoints and access control: [API_LOCAL.md](docs/tecnica/API_LOCAL.md).
 
-### OLED (No QMK Required!)
+### OLED screens
+
+Big keys, layer, typing speed, text, images and GIFs, on each half: set them up with a live
+preview in [corne-web](https://github.com/flecherdev/corne-web) or with `corne-cli keymap edit`.
+See [docs/OLED_CONFIG.md](docs/OLED_CONFIG.md).
+
+### OLED C code (No QMK Required!)
 
 ```bash
 # Convert image/GIF to OLED C code

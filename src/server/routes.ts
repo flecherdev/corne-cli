@@ -22,10 +22,11 @@ import {
   keymapValidator,
   listBundledTemplates,
   loadBundledTemplate,
+  previewScreen,
 } from '../core/keymap';
 import { HttpError, Reply, RouteContext, Router } from './http';
 import { JobRunner } from './jobs';
-import { parseKeymap } from './schema';
+import { parseKeymap, parsePreviewRequest } from './schema';
 
 export interface ApiDependencies {
   profiles: ProfileManager;
@@ -84,7 +85,7 @@ export function createApiRouter({ profiles, version }: ApiDependencies): Router 
       const parsed = parseKeymap(body);
       return 'errors' in parsed
         ? { valid: false, errors: parsed.errors, warnings: [] }
-        : keymapValidator.validate(parsed.keymap);
+        : keymapValidator.validate(parsed.value);
     })
     .on('POST', '/api/keymap/source', ({ body }) => {
       const keymap = requireValidKeymap(body);
@@ -93,6 +94,12 @@ export function createApiRouter({ profiles, version }: ApiDependencies): Router 
         'rules.mk': keymapGenerator.getRequiredRulesMk(keymap).join('\n'),
         'config.h': keymapGenerator.getConfigH(keymap) ?? '',
       };
+    })
+
+    .on('POST', '/api/oled/preview', ({ body }) => {
+      const parsed = parsePreviewRequest(body);
+      if ('errors' in parsed) throw new HttpError(422, 'INVALID_DISPLAY', 'La pantalla tiene un formato inválido.', parsed.errors);
+      return previewScreen(parsed.value.display, parsed.value.layerNames ?? []);
     })
 
     .on('GET', '/api/keyboard', () => getKeyboardStatus())
@@ -141,9 +148,9 @@ function requireValidKeymap(value: unknown): Keymap {
   if ('errors' in parsed) {
     throw new HttpError(422, 'INVALID_KEYMAP', 'El keymap tiene un formato inválido.', parsed.errors);
   }
-  const { valid, errors } = keymapValidator.validate(parsed.keymap);
+  const { valid, errors } = keymapValidator.validate(parsed.value);
   if (!valid) throw new HttpError(422, 'INVALID_KEYMAP', 'El keymap tiene errores.', errors);
-  return parsed.keymap;
+  return parsed.value;
 }
 
 async function loadTemplate(template: unknown): Promise<Keymap> {

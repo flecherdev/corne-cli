@@ -242,7 +242,7 @@ Reference a macro from a key with `MACRO(<id>)` as the keycode, e.g.
 
 Combos accept `--term <ms>`, emitted as a per-combo `get_combo_term()`.
 
-Generated code: macros, keylog OLED capture and Spanish AltGr share a single `process_record_user`
+Generated code: macros, the keys shown on the OLED and Spanish AltGr share a single `process_record_user`
 (see `KeymapGenerator.generateProcessRecordUser` in `generator.ts` — never add a second
 definition of that function). `keymapGenerator.getRequiredRulesMk(keymap)` returns every
 flag the keymap needs in `rules.mk`, VIA included.

@@ -1,147 +1,63 @@
-# Guía de configuración OLED para Corne CLI
+# Pantallas OLED
 
-## Configuración básica
+El Corne tiene una pantalla de 128 × 32 en cada mitad. Qué muestra cada una se guarda en el perfil y va en el firmware: para ver un cambio hay que reinstalarlo en las dos mitades.
 
-El OLED del Corne tiene 128x32 píxeles. Podés configurar qué mostrar en cada lado.
+La forma más cómoda de configurarlas es la solapa **Pantallas** de [corne-web](https://github.com/flecherdev/corne-web), que tiene vista previa. También se puede con `corne keymap edit` o a mano en el JSON.
 
-### Tipos de display disponibles
-
-| Tipo | Descripción |
-|------|--------------|
-| `status` | Muestra el layer actual |
-| `logo` | Logo estático |
-| `keylog` | Registro de teclas presionadas |
-| `animation` | Animación GIF/frames |
-| `image` | Imagen estática |
-| `none` | Apagado |
-
-## Estructura de configuración
+## Estructura
 
 ```json
-{
-  "name": "mi-layout",
-  "config": {
-    "oledConfig": {
-      "enabled": true,
-      "leftDisplay": {
-        "type": "status"
-      },
-      "rightDisplay": {
-        "type": "animation",
-        "animation": {
-          "source": "moco-jump.gif",
-          "frameDelay": 400
-        }
-      }
-    }
+"config": {
+  "oledConfig": {
+    "enabled": true,
+    "leftDisplay": { "type": "keys", "font": "condensed", "size": 32 },
+    "rightDisplay": { "type": "layer", "font": "pixel" },
+    "timeout": 60,
+    "clearKeysAfter": 5
   }
 }
 ```
 
-## Animaciones pre-configuradas
+`leftDisplay` es la mitad conectada por USB; `rightDisplay`, la otra. Con `enabled` en `false` queda lo que trae QMK.
 
-### moco-jump
-Animación del personaje moco saltando.
+| Clave de `oledConfig` | Qué hace |
+|---|---|
+| `timeout` | Segundos sin uso hasta apagarlas. 0 es nunca. Por defecto, 60 |
+| `clearKeysAfter` | Segundos hasta borrar las teclas mostradas. 0 es nunca, y es lo que pasa por defecto |
 
-### custom
-Podés agregar tu propia animación:
-1. Convertir GIF/PNG a formato QMK
-2. Agregar el archivo `.c` generado al keymap
+## Qué puede mostrar cada pantalla
 
-## Crear animaciones custom
+| `type` | Qué muestra |
+|---|---|
+| `keys` | La última tecla o atajo (`a`, `Enter`, `Ctrl+C`), en grande. Con `"trail": true`, lo que vas escribiendo |
+| `layer` | El nombre de la capa activa |
+| `wpm` | Palabras por minuto |
+| `image`, `animation` | Imágenes a pantalla completa, en `frames` |
+| `custom` | Texto fijo: `"text": ["línea 1", "línea 2"]`. Entran 4 líneas |
+| `status` | Capa, velocidad y mayúsculas |
+| `keylog` | Capa y última tecla |
+| `logo` | El nombre del teclado |
+| `none` | Nada |
 
-### 1. Preparar la imagen
+Las teclas también se ven mientras escribís una contraseña. `clearKeysAfter` limita cuánto quedan.
 
-- Formato: GIF animado o PNG estático
-- Tamaño: 128x32 píxeles
-- Color: Blanco y negro (monocromo)
+## Letra y posición
 
-### 2. Convertir a formato QMK
+| Clave | Valores |
+|---|---|
+| `font` | `condensed` (por defecto), `mono` o `pixel` |
+| `size` | Alto en píxeles: 8, 16, 24, 32 o 48. Vale para `keys`, `layer`, `wpm` y `custom` |
+| `orientation` | `horizontal` (128 × 32, por defecto) o `vertical` (32 × 128) |
+| `flip` | `true` la da vuelta |
 
-```bash
-# Usar el comando de CLI
-node dist/cli.js oled convert -i mi-animacion.gif -o output/
-```
+Un texto que no entra se dibuja más chico, hasta 8 px. En vertical entra una letra de 48 px, pero una palabra larga queda en 8. Las letras incluyen ñ, acentos, ¿, ¡, € y flechas.
 
-### 3. Agregar al keymap
+## Imágenes y GIF
 
-El archivo generado `oled-mi-animacion.c` se incluirá automáticamente.
+`frames` es una lista de cuadros en base64, de 512 bytes cada uno: un byte son 8 píxeles verticales, el de arriba en el bit 0, por filas del ancho de la pantalla. Es el formato que usa la pantalla, así que no hay que escribirlo a mano: lo arman corne-web y `corne keymap edit` a partir de un archivo.
 
-## Código OLED generado
+- Hasta 120 cuadros por pantalla. `frameDelay` es cuánto dura cada uno, en milisegundos (100 por defecto; menos de 50 no se nota).
+- La pantalla no tiene grises: conviene un dibujo con mucho contraste.
+- Si cambiás `orientation` a mano, hay que convertir la imagen otra vez.
 
-Cuando configurás `type: "animation"`, se genera código como:
-
-```c
-#ifdef OLED_ENABLE
-
-#define ANIM_FRAME_DURATION 400
-#define ANIM_FRAME_COUNT 4
-#define OLED_SIZE 512
-
-static const char PROGMEM custom_animation[ANIM_FRAME_COUNT][OLED_SIZE] = {
-    // Frames...
-};
-
-bool oled_task_user(void) {
-    static uint32_t anim_timer = 0;
-    static uint8_t current_frame = 0;
-    if (anim_timer == 0) anim_timer = timer_read32();
-    if (timer_elapsed32(anim_timer) > 400) {
-        anim_timer = timer_read32();
-        oled_write_raw_p(custom_animation[current_frame], OLED_SIZE);
-        current_frame = (current_frame + 1) % ANIM_FRAME_COUNT;
-    }
-    return false;
-}
-#endif
-```
-
-## Ejemplo completo
-
-```json
-{
-  "name": "mi-layout-con-animacion",
-  "config": {
-    "oledConfig": {
-      "enabled": true,
-      "leftDisplay": {
-        "type": "status"
-      },
-      "rightDisplay": {
-        "type": "animation",
-        "animation": {
-          "source": "mi-gif.gif",
-          "frameDelay": 300
-        }
-      }
-    }
-  }
-}
-```
-
-## Parámetros de animación
-
-| Parámetro | Descripción | Default |
-|-----------|-------------|---------|
-| `source` | Ruta al archivo GIF/PNG | - |
-| `frameDelay` | Ms entre frames | 400ms |
-| `loop` | Repetir animación | true |
-| `frames` | Frames a extraer | todos |
-
-## Animaciones disponibles en templates
-
-- `moco-jump` - Personaje saltando
-- `corne-logo` - Logo de Corne
-- `wave` - Ondas
-- `pulse` - Pulso
-
-Para usar una animación pre-configurada:
-
-```json
-"rightDisplay": {
-  "type": "animation",
-  "animation": {
-    "source": "moco-jump"
-  }
-}
-```
+`corne oled generate` es independiente de los perfiles: convierte un archivo a un `.h` para un `keymap.c` propio.

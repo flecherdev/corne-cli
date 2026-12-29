@@ -95,7 +95,7 @@ describe.each(TEMPLATE_NAMES)('template %s', (name) => {
   });
 
   it('is a well-formed keymap with a description', () => {
-    expect(parseKeymap(keymap)).toEqual({ keymap });
+    expect(parseKeymap(keymap)).toEqual({ value: keymap });
     expect(keymap.name).toBe(name);
     expect(keymap.description).toBeTruthy();
   });

@@ -17,10 +17,18 @@ Cómo un perfil JSON (`profiles/*.json` / `templates/*.json`) se convierte en `k
 `Keymap.macros` / `Keymap.combos` (`src/types/index.ts`) alimentan tres métodos de `KeymapGenerator`:
 
 - `generateMacroEnum()` — un `enum custom_keycodes` con un valor por macro (`SAFE_RANGE`-based).
-- `generateProcessRecordUser()` — **una sola** función `process_record_user` que combina el `switch` de macros (`SEND_STRING` o `tap_code16` por cada keycode de la secuencia) con la captura de keylog para OLED y la ñ con AltGr. Antes de esto, `generateOledConfig()` definía su propio `process_record_user` — si se agrega otra feature que necesite ese hook, tiene que sumarse acá, **nunca** crear una segunda definición de la función (no compila en C).
+- `generateProcessRecordUser()` — **una sola** función `process_record_user` que combina el `switch` de macros (`SEND_STRING` o `tap_code16` por cada keycode de la secuencia) con las teclas que muestra el OLED (`corne_record_key`) y la ñ con AltGr. Si se agrega otra feature que necesite ese hook, tiene que sumarse acá, **nunca** crear una segunda definición de la función (no compila en C).
 - `generateCombos()` — `enum combos`, un array `PROGMEM` de keycodes por combo, y `key_combos[]` con `COMBO(...)`.
 
-`KeymapGenerator.getRequiredRulesMk(keymap)` devuelve todas las líneas de `rules.mk` (VIA, combos, Raw HID, mouse, WPM, nombres de teclas) y `getConfigH(keymap)` el `config.h`. `writeKeymapSources()` (`src/core/firmware/builder.ts`) escribe los tres archivos, borra los generados que ya no hacen falta y renombra a `.bak` los que hayas escrito a mano.
+`KeymapGenerator.getRequiredRulesMk(keymap)` devuelve todas las líneas de `rules.mk` (VIA, combos, Raw HID, mouse, WPM) y `getConfigH(keymap)` el `config.h`. `writeKeymapSources()` (`src/core/firmware/builder.ts`) escribe los tres archivos, borra los generados que ya no hacen falta y renombra a `.bak` los que hayas escrito a mano.
+
+## Pantallas OLED
+
+- `oled-screen.ts` traduce cada tipo de pantalla a una lista de líneas (`linesOf`) y las dibuja (`drawScreen`). De ahí sale la vista previa de la API.
+- `oled-firmware.ts` escribe el C que dibuja lo mismo en el teclado. **Los dos dibujos tienen que coincidir**: si cambia uno, cambia el otro.
+- `oled-fonts.ts` carga las letras de `oled-font-data.ts`, que genera `scripts/build-oled-fonts.mjs`. En el firmware van solo las letras y tamaños en uso.
+- Solo la mitad conectada por USB conoce las teclas, la capa y la velocidad. Se las manda a la otra en un mensaje propio (`CORNE_OLED_SYNC`), que QMK limita a 32 bytes.
+- El apagado lo maneja este código y no `OLED_TIMEOUT`: QMK reinicia esa cuenta con cada dibujo, y una animación no se apagaría nunca.
 
 ## Ñ y acentos con AltGr (`spanish.ts`)
 
@@ -54,7 +62,7 @@ Lo que hace, en orden:
    - `LT(n, KC_X)` → `n + offset`
    - `MACRO(id)` → `MACRO(<id prefijado>)`
    - cualquier otro código, sin tocar
-   - el nombre de cada capa resultante es `"<label>:<nombre original>"` — es lo que se ve en el OLED vía `render_layer()` (que ya lee `layer.name`), da indicador de modo actual sin tocar el generador de OLED.
+   - el nombre de cada capa resultante es `"<label>:<nombre original>"` — es lo que se ve en el OLED (que ya lee `layer.name`), da indicador de modo actual sin tocar el generador de OLED.
 4. Los `combos` se concatenan tal cual — matchean por keycode en cualquier capa activa, no por capa/modo, así que no necesitan remapeo (pero tampoco hay aislamiento entre modos; ver limitación en la doc funcional).
 5. Agrega una **capa selectora** al final: fila 0 tiene un `TO(modeStart)` por modo (en el orden de `sources`), el resto `KC_TRNS`.
 6. En la **primera capa de cada modo** (su Base) sobreescribe `selectorKeyPos` (default `36`, ver `rowColFromIndex(36)` en `layout.ts`) con `MO(<capa selectora>)` — es la única tecla que el compose pisa, y se reporta por consola (`overwrittenKeys` en el resultado) qué tenía antes.

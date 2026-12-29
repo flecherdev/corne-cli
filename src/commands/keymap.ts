@@ -5,7 +5,7 @@ import ora from 'ora';
 import Table from 'cli-table3';
 import boxen from 'boxen';
 import path from 'path';
-import { ProfileManager, KeymapValidator, getDefaultLayoutMacro, renderLayerShape, getFlatKey, setFlatKey, isValidKeycode, composeKeymaps, switchLayer, listBundledTemplates, loadBundledTemplate, isValidProfileName } from '../core/keymap';
+import { ProfileManager, KeymapValidator, getDefaultLayoutMacro, renderLayerShape, getFlatKey, setFlatKey, isValidKeycode, composeKeymaps, switchLayer, listBundledTemplates, loadBundledTemplate, isValidProfileName, displayFromImage } from '../core/keymap';
 import { findBootloaderVolume } from '../core/bootloader/volume';
 import {
   RP2040_CONVERTERS,
@@ -18,7 +18,7 @@ import {
   runQmk,
   writeKeymapSources,
 } from '../core/firmware';
-import type { Keymap, OLEDConfig, ConverterType, MacroDefinition, ComboDefinition } from '../types';
+import type { Keymap, OLEDConfig, OLEDDisplayConfig, ConverterType, MacroDefinition, ComboDefinition } from '../types';
 
 const profileManager = new ProfileManager();
 const validator = new KeymapValidator();
@@ -388,19 +388,11 @@ export async function showKeymapCommand(name: string, options: { json?: boolean 
       console.log(chalk.cyan('\n🖥️  OLED Configuration:\n'));
       const oled = keymap.config.oledConfig;
 
-      console.log(chalk.white('  Left Display:'));
-      console.log(chalk.gray(`    Type: ${oled.leftDisplay.type}`));
-      if (oled.leftDisplay.text) {
-        console.log(chalk.gray(`    Text: ${oled.leftDisplay.text.join(' / ')}`));
-      }
-
-      console.log(chalk.white('\n  Right Display:'));
-      console.log(chalk.gray(`    Type: ${oled.rightDisplay.type}`));
-      if (oled.rightDisplay.logo) {
-        console.log(chalk.gray(`    Logo: ${oled.rightDisplay.logo}`));
-      }
-      if (oled.rightDisplay.text) {
-        console.log(chalk.gray(`    Text: ${oled.rightDisplay.text.join(' / ')}`));
+      for (const [title, display] of [['Left', oled.leftDisplay], ['Right', oled.rightDisplay]] as const) {
+        console.log(chalk.white(`  ${title} Display:`));
+        console.log(chalk.gray(`    Type: ${display.type}`));
+        if (display.text) console.log(chalk.gray(`    Text: ${display.text.join(' / ')}`));
+        if (display.frames) console.log(chalk.gray(`    Frames: ${display.frames.length}`));
       }
 
       console.log(chalk.white(`\n  Timeout: ${oled.timeout}s`));
@@ -428,90 +420,8 @@ async function promptOLEDConfig(existingConfig?: OLEDConfig): Promise<OLEDConfig
     return { enabled: false, leftDisplay: { type: 'none' }, rightDisplay: { type: 'none' } };
   }
 
-  // Left display configuration
-  const { leftType } = await inquirer.prompt([
-    {
-      type: 'list',
-      name: 'leftType',
-      message: 'Left display type:',
-      choices: [
-        { name: '⌨️  Key Logger (shows last pressed key)', value: 'keylog' },
-        { name: '📊  Status (layer, WPM, caps)', value: 'status' },
-        { name: '📝  Custom Text', value: 'custom' },
-        { name: '🖼️  Custom Image (requires image file)', value: 'image' },
-        { name: '🚫  Disabled', value: 'none' },
-      ],
-      default: existingConfig?.leftDisplay.type || 'keylog',
-    },
-  ]);
-
-  const leftDisplay: OLEDConfig['leftDisplay'] = { type: leftType };
-
-  if (leftType === 'custom') {
-    const { text } = await inquirer.prompt([
-      {
-        type: 'input',
-        name: 'text',
-        message: 'Enter text lines (comma-separated, max 4 lines):',
-        default: existingConfig?.leftDisplay.text?.join(', ') || 'Line 1, Line 2',
-      },
-    ]);
-    leftDisplay.text = text.split(',').map((t: string) => t.trim()).slice(0, 4);
-  } else if (leftType === 'image') {
-    const { imagePath } = await inquirer.prompt([
-      {
-        type: 'input',
-        name: 'imagePath',
-        message: 'Enter image file path (PNG/JPG, will be converted to 128x32):',
-      },
-    ]);
-    leftDisplay.image = imagePath;
-  } else if (leftType === 'keylog' || leftType === 'status') {
-    leftDisplay.text = leftType === 'keylog'
-      ? ['Key Logger', 'Last key:']
-      : ['Layer:', 'WPM:', 'Caps:'];
-  }
-
-  // Right display configuration
-  const { rightType } = await inquirer.prompt([
-    {
-      type: 'list',
-      name: 'rightType',
-      message: 'Right display type:',
-      choices: [
-        { name: '🖼️  Corne Logo', value: 'logo' },
-        { name: '📝  Custom Text', value: 'custom' },
-        { name: '🖼️  Custom Image (requires image file)', value: 'image' },
-        { name: '🚫  Disabled', value: 'none' },
-      ],
-      default: existingConfig?.rightDisplay.type || 'logo',
-    },
-  ]);
-
-  const rightDisplay: OLEDConfig['rightDisplay'] = { type: rightType };
-
-  if (rightType === 'logo') {
-    rightDisplay.logo = 'corne';
-  } else if (rightType === 'custom') {
-    const { text } = await inquirer.prompt([
-      {
-        type: 'input',
-        name: 'text',
-        message: 'Enter text lines (comma-separated, max 4 lines):',
-        default: existingConfig?.rightDisplay?.text?.join(', ') || 'My, Custom, Keyboard',
-      },
-    ]);
-    rightDisplay.text = text.split(',').map((t: string) => t.trim()).slice(0, 4);
-  } else if (rightType === 'image') {
-    const { imagePath } = await inquirer.prompt([
-      {
-        type: 'input',
-        name: 'imagePath',
-        message: 'Enter image file path (PNG/JPG, will be converted to 128x32):',
-      },
-    ]);
-    rightDisplay.image = imagePath;
-  }
+  const left = await promptDisplay('Left', existingConfig?.leftDisplay ?? { type: 'keys' });
+  const right = await promptDisplay('Right', existingConfig?.rightDisplay ?? { type: 'layer' });
 
   // Advanced settings
   const { timeout, rotation } = await inquirer.prompt([
@@ -535,13 +445,71 @@ async function promptOLEDConfig(existingConfig?: OLEDConfig): Promise<OLEDConfig
     },
   ]);
 
+  const vertical = rotation === 90 || rotation === 270;
+  const load = async ({ display, imagePath }: PromptedDisplay): Promise<OLEDDisplayConfig> => {
+    if (imagePath !== undefined) return displayFromImage(imagePath, vertical);
+    // The rotation just chosen applies, except to a picture already converted for another one.
+    return display.frames ? display : { ...display, orientation: undefined, flip: undefined };
+  };
   return {
+    ...existingConfig,
     enabled: true,
-    leftDisplay,
-    rightDisplay,
+    leftDisplay: await load(left),
+    rightDisplay: await load(right),
     timeout,
     rotation,
   };
+}
+
+interface PromptedDisplay {
+  display: OLEDDisplayConfig;
+  /** Converted once the rotation is known. */
+  imagePath?: string;
+}
+
+async function promptDisplay(side: string, current: OLEDDisplayConfig): Promise<PromptedDisplay> {
+  const { type } = await inquirer.prompt([
+    {
+      type: 'list',
+      name: 'type',
+      message: `${side} display type${side === 'Left' ? ' (the half plugged into USB)' : ''}:`,
+      choices: [
+        { name: '⌨️  Last key, big', value: 'keys' },
+        { name: '📚  Layer name, big', value: 'layer' },
+        { name: '🏎️  Typing speed (WPM), big', value: 'wpm' },
+        { name: '📊  Status (layer, WPM, caps)', value: 'status' },
+        { name: '🔎  Layer and last key', value: 'keylog' },
+        { name: '📝  Custom text', value: 'custom' },
+        { name: '🖼️  Image or GIF', value: 'image' },
+        { name: '🏷️  Keyboard name', value: 'logo' },
+        { name: '🚫  Disabled', value: 'none' },
+      ],
+      default: current.type === 'animation' ? 'image' : current.type,
+    },
+  ]);
+
+  if (type === 'custom') {
+    const { text } = await inquirer.prompt([
+      {
+        type: 'input',
+        name: 'text',
+        message: 'Enter text lines (comma-separated, max 4 lines):',
+        default: current.text?.join(', ') || 'Line 1, Line 2',
+      },
+    ]);
+    return { display: { ...current, type, text: text.split(',').map((t: string) => t.trim()).slice(0, 4) } };
+  }
+  if (type === 'image') {
+    const { imagePath } = await inquirer.prompt([
+      {
+        type: 'input',
+        name: 'imagePath',
+        message: `Image or GIF file${current.frames ? ' (empty keeps the current one)' : ''}:`,
+      },
+    ]);
+    return imagePath.trim() ? { display: current, imagePath: imagePath.trim() } : { display: current };
+  }
+  return { display: { ...current, type } };
 }
 
 /**
