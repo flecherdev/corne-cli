@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
 ### Added
 - `corne serve`: local HTTP API with profiles, live key editing and firmware builds.
 - VIA client: read and write the keys of a connected keyboard without reflashing.
@@ -420,6 +422,8 @@ if (timer_elapsed32(anim_timer) > ANIM_FRAME_DURATION) {
 ---
 
 ## [Unreleased]
+
+## [0.9.0] - 2026-12-28
 
 ### Planned for v1.1
 
