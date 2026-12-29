@@ -4,6 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import { DEFAULT_ORIGINS, DEFAULT_PORT, startServer } from '../server';
 
+const WEB_REPO = 'https://github.com/flecherdev/corne-web';
+
 interface ServeOptions {
   port: number;
   origin: string[];
@@ -42,7 +44,7 @@ export async function serveCommand(version: string, options: ServeOptions): Prom
       ...(webRoot ? { webRoot } : {}),
     });
     console.log(chalk.green(`✓ API: ${url}/api`));
-    if (webRoot) console.log(chalk.green(`✓ Web: ${url}`));
+    console.log(webRoot ? chalk.green(`✓ Web: ${url}`) : chalk.gray(`  Web UI: ${WEB_REPO}`));
     console.log(chalk.gray(`  Profiles: ${path.resolve('profiles')}`));
     console.log(chalk.gray('  Ctrl+C to stop'));
   } catch (error) {
@@ -60,5 +62,6 @@ export function registerServeCommand(program: Command, version: string): void {
     .option('-p, --port <port>', 'Port to listen on, only reachable from this computer', parsePort, DEFAULT_PORT)
     .option('--origin <url>', 'Extra website allowed to call the API (repeatable)', collectOrigin, [])
     .option('--web <dir>', 'Also serve a built web UI from this folder, e.g. ../corne-web/dist')
+    .addHelpText('after', `\nWeb UI (source and setup): ${WEB_REPO}`)
     .action((options: ServeOptions) => serveCommand(version, options));
 }
