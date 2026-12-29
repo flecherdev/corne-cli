@@ -58,7 +58,7 @@ export async function requireQmkCli(): Promise<void> {
   if (!(await isQmkCliAvailable())) {
     const hint =
       process.platform === 'win32'
-        ? 'Abrí corne-cli desde la terminal de QMK MSYS o definí QMK_BIN con la ruta a qmk.exe.'
+        ? 'Instalá QMK MSYS. Si ya está y no es en C:\\QMK_MSYS, definí QMK_BIN con la ruta a su qmk.exe.'
         : 'Instalalo con `pip install qmk` o definí QMK_BIN con su ruta.';
     throw new FirmwareError('QMK_CLI_NOT_FOUND', `No se encontró el comando qmk. ${hint}`);
   }

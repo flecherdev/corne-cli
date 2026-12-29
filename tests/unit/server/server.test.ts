@@ -71,6 +71,8 @@ describe('local API', () => {
   describe('access control', () => {
     it('lets the web UI in and rejects other sites', async () => {
       const allowed = await call('GET', '/api/health', undefined, { origin: 'http://localhost:4321' });
+      const publicWeb = await call('GET', '/api/health', undefined, { origin: 'https://flecherdev.github.io' });
+      expect(publicWeb.headers['access-control-allow-origin']).toBe('https://flecherdev.github.io');
       expect(allowed.status).toBe(200);
       expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:4321');
 

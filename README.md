@@ -18,7 +18,7 @@ npx corne-cli --help
 
 ```bash
 corne-cli keymap create my-layout --template fullstack
-corne-cli serve --web ../corne-web/dist   # edit it in the browser, or:
+corne-cli serve                           # edit it at flecherdev.github.io/corne-web, or:
 corne-cli keymap edit my-layout           # edit it in the terminal
 corne-cli keymap install my-layout --rp2040 --via
 ```
@@ -61,13 +61,18 @@ agents are documented in [AGENTS.md](AGENTS.md).
 
 The web UI lives in its own repository:
 **[github.com/flecherdev/corne-web](https://github.com/flecherdev/corne-web)**. It talks to
-the keyboard through `corne-cli serve` (0.9.0 or later), which runs on your computer.
+the keyboard through `corne-cli serve`, which runs on your computer. Open
+**[flecherdev.github.io/corne-web](https://flecherdev.github.io/corne-web/)** and run:
 
 ```bash
 # Expose profiles, live key editing and firmware builds on http://127.0.0.1:4242/api
 corne-cli serve
 
-# Same, plus a built copy of the corne-web interface on the same address
+# Windows: let the page open corne-cli by itself (run it once, from your profiles folder;
+# --at-login also starts it with Windows)
+corne-cli launcher install
+
+# Without internet: also serve a built copy of the corne-web interface on the same address
 corne-cli serve --web ../corne-web/dist
 
 # corne-web hosted somewhere else, e.g. a Raspberry Pi: allow its address
@@ -177,12 +182,14 @@ corne-cli/
 │   │   ├── setup.ts        # Interactive setup wizard
 │   │   ├── templates.ts    # Template list/apply
 │   │   ├── serve.ts        # Local HTTP API
+│   │   ├── launcher.ts     # Open the API from corne-web (Windows)
 │   │   └── macos.ts        # macOS QMK setup helper
 │   ├── server/             # HTTP layer over core
 │   └── core/
 │       ├── bootloader/     # HID + UF2 volume bootloader detection
 │       ├── firmware/       # QMK sources, compile, flash
 │       ├── keyboard/       # Raw HID + VIA client
+│       ├── launcher/       # corne:// links and start at login (Windows)
 │       └── keymap/         # Keycodes, generator, validator, composer, layout, live-switch
 ├── templates/               # Keymap templates (JSON)
 └── profiles/                # User keymaps (runtime, gitignored)

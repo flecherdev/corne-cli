@@ -8,8 +8,8 @@ import { createApiRouter } from './routes';
 import { serveStatic } from './static';
 
 export const DEFAULT_PORT = 4242;
-/** Astro's dev and preview servers. */
-export const DEFAULT_ORIGINS = ['http://localhost:4321', 'http://127.0.0.1:4321'];
+/** The public corne-web, and Astro's dev and preview servers. */
+export const DEFAULT_ORIGINS = ['https://flecherdev.github.io', 'http://localhost:4321', 'http://127.0.0.1:4321'];
 
 export interface ServerOptions {
   version: string;

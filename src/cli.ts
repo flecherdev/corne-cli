@@ -6,6 +6,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { deviceInfoCommand, waitForBootloaderCommand } from './commands/device';
 import { registerKeymapCommands } from './commands/keymap';
+import { registerLauncherCommand } from './commands/launcher';
 import { registerOLEDCommands } from './commands/oled';
 import { registerServeCommand } from './commands/serve';
 import { registerSetupCommand } from './commands/setup';
@@ -47,6 +48,7 @@ registerOLEDCommands(program);
 registerSetupCommand(program);
 registerTemplateCommands(program);
 registerServeCommand(program, packageJson.version);
+registerLauncherCommand(program, packageJson.version);
 
 // macOS helper
 program

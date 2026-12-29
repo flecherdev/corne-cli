@@ -49,6 +49,8 @@ Unrelated to keymap generation: `commands/oled.ts` can produce OLED animation he
 
 **`src/core/keyboard/`** — an already-flashed keyboard over Raw HID: `rawhid.ts` (channel), `via.ts` (VIA client: read/write layers live). Cannot be verified without hardware; tests use `tests/mocks/via-keyboard.mock.ts`.
 
+**`src/core/launcher/`** — `corne launcher`: registers `corne://` on Windows so corne-web can open `corne serve`. Any website can open that link, so never read anything from it.
+
 **`src/server/`** — `corne serve`, the local HTTP API consumed by the separate [corne-web](https://github.com/flecherdev/corne-web) repo. Handlers only translate HTTP to `src/core`. Contract in `docs/tecnica/API_LOCAL.md`; keep it in sync.
 
 **Lazy loading**: heavy native deps (`sharp`, `node-hid`) are `require()`'d lazily inside a getter, not imported at module top-level, so commands that don't touch USB/images stay fast to load:

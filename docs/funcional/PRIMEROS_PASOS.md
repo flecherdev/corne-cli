@@ -9,7 +9,7 @@ npm install -g corne-cli
 corne --version
 ```
 
-`corne` y `corne-cli` son el mismo comando. Para compilar firmware hace falta además [QMK](https://docs.qmk.fm/newbs_getting_started) con `qmk setup` ya corrido. En Windows eso es **QMK MSYS**, y los comandos que compilan se corren desde su terminal.
+`corne` y `corne-cli` son el mismo comando. Para compilar firmware hace falta además [QMK](https://docs.qmk.fm/newbs_getting_started) con `qmk setup` ya corrido. En Windows eso es **QMK MSYS**. corne-cli lo encuentra solo si está en `C:\QMK_MSYS`; si no, definí `QMK_BIN` con la ruta a su `qmk.exe`.
 
 ## 2. Elegir una carpeta para los perfiles
 
@@ -23,18 +23,26 @@ mkdir mi-corne && cd mi-corne
 
 ### Con la web
 
-La interfaz está en [corne-web](https://github.com/flecherdev/corne-web). Compilala una vez y abrila con `serve`:
-
 ```bash
-git clone https://github.com/flecherdev/corne-web.git
-cd corne-web && npm install && npm run build && cd ..
-corne serve --web corne-web/dist
+corne serve
 ```
 
-Entrá a http://127.0.0.1:4242. Si ya la tenés publicada en otra máquina, por ejemplo una Raspberry Pi, corré esto en la PC del teclado y abrí esa dirección:
+Con eso abierto, entrá a **https://flecherdev.github.io/corne-web/**. La página es pública, pero le habla solo al corne-cli de tu PC. Si el navegador pide permiso para acceder a la red local o a aplicaciones de este dispositivo, aceptalo. Usá Chrome o Edge: Safari suele bloquear esa conexión.
+
+**En Windows, para no abrir la terminal cada vez**, corré esto una sola vez desde la carpeta de tus perfiles:
+
+```bash
+corne launcher install              # la web lo abre con el botón «Abrir corne-cli»
+corne launcher install --at-login   # además arranca solo con Windows, minimizado
+```
+
+`corne launcher remove` lo deshace.
+
+La web también funciona sin internet, con una copia propia (`corne serve --web corne-web/dist`), o publicada en otra máquina de tu red. En ese caso hay que permitir su dirección:
 
 ```bash
 corne serve --origin http://192.168.1.10:8092
+corne launcher install --origin http://192.168.1.10:8092
 ```
 
 ### Con la terminal
@@ -75,6 +83,6 @@ Instalar un firmware nuevo reemplaza las teclas que hayas cambiado en vivo por l
 - **La web dice que falta abrir corne-cli**: `corne serve` tiene que estar corriendo en la misma PC que el navegador. Si la web está en otra máquina, falta `--origin` con su dirección exacta, puerto incluido, o el navegador bloqueó el acceso a la red local.
 - **`Port 4242 is in use`**: ya hay otro `corne serve` abierto. Usá ese o cerralo.
 - **No detecta el teclado**: conectá por USB la mitad principal. Para cambios en vivo el firmware tiene que tener VIA. Cerrá la app de VIA si está abierta.
-- **No se encontró el comando qmk**: en Windows, abrí `corne` desde la terminal de QMK MSYS, o definí `QMK_BIN` con la ruta a `qmk.exe` y `QMK_HOME` con la de `qmk_firmware`.
+- **No se encontró el comando qmk**: en Windows, instalá QMK MSYS. Si no está en `C:\QMK_MSYS`, definí `QMK_BIN` con la ruta a su `qmk.exe`. Si `qmk_firmware` no está en tu carpeta de usuario, definí `QMK_HOME`.
 - **AltGr + N no escribe ñ**: falta reinstalar el firmware con `spanishAltGr`. Ver [Ñ y acentos](TEMPLATES.md#ñ-y-acentos).
 - **Salen signos cambiados**: el sistema no está en distribución de Estados Unidos.

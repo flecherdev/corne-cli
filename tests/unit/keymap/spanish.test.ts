@@ -13,7 +13,9 @@ const generate = (source: Keymap): string =>
 
 describe('Spanish AltGr', () => {
   it('uses the Windows-1252 code of each character', () => {
-    const decoder = new TextDecoder('windows-1252');
+    // Same as Latin-1 for everything here but the euro. Some Node versions decode it wrong.
+    const decode = (code: string): string =>
+      code === '128' ? '€' : Buffer.from([Number(code)]).toString('latin1');
     const rows = [
       ...generateSpanishAltGr()
         .join('\n')
@@ -22,9 +24,7 @@ describe('Spanish AltGr', () => {
 
     expect(rows.length).toBeGreaterThan(10);
     for (const [, plain, shifted, plainChar, shiftedChar = plainChar] of rows) {
-      expect(decoder.decode(Uint8Array.of(Number(plain), Number(shifted)))).toBe(
-        plainChar + shiftedChar
-      );
+      expect(decode(plain) + decode(shifted)).toBe(plainChar + shiftedChar);
     }
   });
 

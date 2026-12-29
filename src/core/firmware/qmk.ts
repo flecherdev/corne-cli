@@ -3,6 +3,7 @@
 
 import { stripVTControlCharacters } from 'util';
 import { spawn } from 'child_process';
+import { existsSync } from 'fs';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -30,14 +31,55 @@ export async function findQmkHome(): Promise<string | null> {
   return null;
 }
 
-/** Overridable because QMK MSYS keeps `qmk` off the regular Windows PATH. */
+const MSYS_BIN = path.win32.join('mingw64', 'bin');
+
+/**
+ * Folder where QMK MSYS is installed, or null. It keeps `qmk` and the compiler off the
+ * regular Windows PATH, so they are only found this way outside its own terminal.
+ */
+export function findQmkMsys(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  exists: (file: string) => boolean = existsSync
+): string | null {
+  if (platform !== 'win32') return null;
+  const folders = env.QMK_BIN
+    ? [path.win32.dirname(env.QMK_BIN)]
+    : [...(env.PATH ?? '').split(';'), path.win32.join(`${env.SystemDrive ?? 'C:'}\\`, 'QMK_MSYS', MSYS_BIN)];
+
+  for (const folder of folders.map((entry) => path.win32.normalize(entry).replace(/\\$/, ''))) {
+    if (!folder.toLowerCase().endsWith(`\\${MSYS_BIN}`)) continue;
+    const root = path.win32.resolve(folder, '..', '..');
+    // bash is what tells QMK MSYS apart from a `qmk` installed some other way.
+    if ([path.win32.join(folder, 'qmk.exe'), msysShell(root)].every(exists)) return root;
+  }
+  return null;
+}
+
+function msysShell(root: string): string {
+  return path.win32.join(root, 'usr', 'bin', 'bash.exe');
+}
+
+/** What the QMK MSYS terminal sets up. Without SHELL, `qmk compile` crashes. */
+export function msysEnvironment(root: string, env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const folders = [path.win32.join(root, MSYS_BIN), path.win32.join(root, 'usr', 'bin')];
+  return { ...env, PATH: [...folders, env.PATH ?? ''].join(';'), SHELL: msysShell(root), MSYSTEM: 'MINGW64' };
+}
+
+/** QMK_BIN points at a `qmk` that is neither on the PATH nor in QMK MSYS. */
 export function qmkBinary(): string {
-  return process.env.QMK_BIN || 'qmk';
+  const msys = findQmkMsys();
+  return process.env.QMK_BIN || (msys ? path.win32.join(msys, MSYS_BIN, 'qmk.exe') : 'qmk');
+}
+
+function qmkEnvironment(): NodeJS.ProcessEnv {
+  const msys = findQmkMsys();
+  return msys ? msysEnvironment(msys) : process.env;
 }
 
 export function isQmkCliAvailable(): Promise<boolean> {
   return new Promise((resolve) => {
-    const child = spawn(qmkBinary(), ['--version'], { stdio: 'ignore' });
+    const child = spawn(qmkBinary(), ['--version'], { stdio: 'ignore', env: qmkEnvironment() });
     child.on('close', (code) => resolve(code === 0));
     child.on('error', () => resolve(false));
   });
@@ -48,7 +90,7 @@ export function runQmk(args: string[], qmkHome: string, onOutput: OutputHandler)
   return new Promise((resolve, reject) => {
     const child = spawn(qmkBinary(), args, {
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, QMK_HOME: qmkHome },
+      env: { ...qmkEnvironment(), QMK_HOME: qmkHome },
     });
 
     // QMK colours its output even when it goes to a pipe.
