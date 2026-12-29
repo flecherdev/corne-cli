@@ -157,7 +157,8 @@ keep separate tables, and every time they diverged a key silently became `KC_NO`
 
 For mod-tap to feel right instead of misfiring on fast rolls, set
 `config.tappingTerm` (ms; 170-200 is a reasonable start) and
-`config.permissiveHold: true` on the profile. `KeymapGenerator.getConfigH()` turns
+`config.permissiveHold: true` on the profile, plus `config.chordalHold: true` and
+`config.flowTapTerm: 150` for home row mods. `KeymapGenerator.getConfigH()` turns
 those into a `config.h` with `#define TAPPING_TERM`/`#define PERMISSIVE_HOLD`, and
 `installKeymapCommand` writes it alongside `keymap.c`. Don't mod-tap `KC_ESC` —
 Vim needs it to respond instantly, and tap-hold's delay is noticeable there.

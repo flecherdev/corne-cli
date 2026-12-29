@@ -19,7 +19,7 @@ an older draft of this file said otherwise.
 
 ### Keymap management
 - JSON profile system (`keymap create/list/edit/show/delete`) with validation
-  (`KeymapValidator`) and 14 starter templates (`templates/*.json`).
+  (`KeymapValidator`) and 11 starter templates (`templates/*.json`).
 - **Home row mods** (mod-tap: tap for the letter, hold for Ctrl/Alt/Gui/Shift,
   `LGUI_T(KC_A)`-style) now actually work end to end. They were already accepted by
   `KeymapValidator.isValidKeycode`, but `KeymapGenerator.normalizeKeycode` had no

@@ -3,7 +3,7 @@
 Esta carpeta se organiza en dos categorías:
 
 - **[`funcional/`](funcional/)** — qué hace cada feature y cómo usarla, pensada para quien usa el teclado/CLI día a día (vos, o un agente de IA operando el CLI en tu nombre).
-  - [DEV_TEMPLATE_QUICKSTART.md](funcional/DEV_TEMPLATE_QUICKSTART.md) — template unificado para código y prosa, con home row mods
+  - [TEMPLATES.md](funcional/TEMPLATES.md) — qué trae cada template y cómo son sus capas
   - [EDITOR_KEYMAP.md](funcional/EDITOR_KEYMAP.md) — cómo editar teclas, macros, combos, y composición de modos
   - [MODOS_COMPUESTOS.md](funcional/MODOS_COMPUESTOS.md) — varios perfiles en un firmware, cambio de modo sin reflashear
   

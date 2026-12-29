@@ -612,6 +612,24 @@ describe('KeymapGenerator', () => {
       expect(configH).toContain('#define PERMISSIVE_HOLD');
     });
 
+    it('should emit the settings that keep home row mods from misfiring', () => {
+      const configH = generator.getConfigH({
+        name: 'test',
+        layers: [SIMPLE_LAYER],
+        config: { chordalHold: true, flowTapTerm: 150 },
+      });
+
+      expect(configH).toContain('#define CHORDAL_HOLD');
+      expect(configH).toContain('#define FLOW_TAP_TERM 150');
+    });
+
+    it('should enable Caps Word only when a key uses it', () => {
+      const withCapsWord = { ...SIMPLE_LAYER, keys: [['CW_TOGG', ...SIMPLE_LAYER.keys[0].slice(1)], ...SIMPLE_LAYER.keys.slice(1)] };
+
+      expect(generator.getRequiredRulesMk({ name: 'test', layers: [withCapsWord] })).toContain('CAPS_WORD_ENABLE = yes');
+      expect(generator.getRequiredRulesMk({ name: 'test', layers: [SIMPLE_LAYER] })).not.toContain('CAPS_WORD_ENABLE = yes');
+    });
+
     it('should return null when no tapping/hold config is set', () => {
       const keymap: Keymap = { name: 'test', layers: [SIMPLE_LAYER] };
 

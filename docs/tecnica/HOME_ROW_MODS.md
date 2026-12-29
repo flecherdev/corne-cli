@@ -42,13 +42,23 @@ Umbral: si soltás dentro de este tiempo, es un toque. Si pasás, es un hold.
 Esto es **confuso** porque el roll rápido (A B casi simultáneamente) es difícil de predecir.
 
 **Con `PERMISSIVE_HOLD`**:
-- Si presioná otra tecla **mientras A está presionado**, A se decide como hold **inmediatamente**.
-- Resultado: rolls rápidos (A B casi juntos) = "A B", no combos.
-
-**En la práctica**: PERMISSIVE_HOLD es **casi siempre lo que querés** si usás home row mods.
+- Si apretás **y soltás** otra tecla mientras A sigue apretada, A cuenta como modificador al instante, sin esperar el tapping term.
+- Si soltás A antes que la otra tecla (un roll), A sigue siendo letra.
 
 ```c
 #define PERMISSIVE_HOLD
+```
+
+### `CHORDAL_HOLD` y `FLOW_TAP_TERM`
+
+`PERMISSIVE_HOLD` solo no alcanza cuando escribís rápido. Estos dos evitan casi todas las activaciones por error:
+
+- **`CHORDAL_HOLD`**: antes del tapping term, un mod-tap solo cuenta como modificador si la otra tecla está en la **otra mano**. Para Ctrl+C con la mano izquierda usá el Ctrl de la derecha, o mantené más que el tapping term.
+- **`FLOW_TAP_TERM`**: si la tecla llega a menos de esos milisegundos de la anterior, siempre es letra. QMK recomienda empezar en 150.
+
+```c
+#define CHORDAL_HOLD
+#define FLOW_TAP_TERM 150
 ```
 
 ## En corne-cli
@@ -65,15 +75,19 @@ Cuando llamas `keymap install`:
    #define PERMISSIVE_HOLD
    ```
 
-3. **El bug que fijamos**: antes, KeymapGenerator silenciosamente convertía `LGUI_T(KC_A)` en `KC_NO` (dead key) al generar `keymap.c`. Ahora pasa a través.
+3. **`config.chordalHold`** y **`config.flowTapTerm`** escriben `CHORDAL_HOLD` y `FLOW_TAP_TERM`.
+
+4. **El bug que fijamos**: antes, KeymapGenerator silenciosamente convertía `LGUI_T(KC_A)` en `KC_NO` (dead key) al generar `keymap.c`. Ahora pasa a través.
 
 ## El template `dev`
 
 ```json
 {
   "config": {
-    "tappingTerm": 170,
-    "permissiveHold": true
+    "tappingTerm": 200,
+    "permissiveHold": true,
+    "chordalHold": true,
+    "flowTapTerm": 150
   }
 }
 ```
@@ -83,7 +97,7 @@ Cuando llamas `keymap install`:
 
 ## Ajuste: La iteración
 
-**Inicio**: 170 ms + PERMISSIVE_HOLD (conservador, buen inicio).
+**Inicio**: 200 ms + PERMISSIVE_HOLD + CHORDAL_HOLD + FLOW_TAP_TERM 150.
 
 ### Síntoma 1: "Shift se activa al escribir 'shift'"
 
@@ -92,18 +106,18 @@ shift → Sh | ft (si fuiste rápido)
        Shi | ft (si Sft(F) se activó)
 ```
 
-**Causa**: TAPPING_TERM demasiado alto, o no hay PERMISSIVE_HOLD.
+**Causa**: el teclado decidió "mantener" demasiado pronto.
 
-**Fix**: 
-- Bajá a 160 o 150
-- Confirmá `permissiveHold: true` en la profile JSON
+**Fix**:
+- Confirmá `chordalHold: true` y `flowTapTerm: 150`
+- Si sigue pasando, subí `flowTapTerm` a 175 o `tappingTerm` a 220
 
 **Para testear**: `echo "shift shift shift"` rápido; debería salir "shift" tres veces, no "Shift Shift Shift".
 
 ### Síntoma 2: "Tipeo 'a' y tarda un poco"
 
 ```
-a → [espera 170ms] → a registra
+a → [espera a que sueltes la tecla] → a registra
 ```
 
 **Causa**: TAPPING_TERM muy alto, el teclado espera a saber si es un hold.
@@ -118,7 +132,8 @@ a → [espera 170ms] → a registra
 
 **Fix**:
 - Confirmá `permissiveHold: true`
-- Probá subir TAPPING_TERM a 180 (más tiempo para "decidir" que es un hold)
+- Con `chordalHold`, usá el modificador de la mano contraria a la tecla
+- Probá bajar TAPPING_TERM a 180 (menos espera para que cuente como hold)
 
 ## Teclas a NO usar con mod-tap
 

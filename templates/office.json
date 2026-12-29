@@ -1,43 +1,58 @@
 {
   "name": "office",
-  "description": "Oficina - Email, documentos, atajos de Office y navegación",
-  "author": "corne-cli",
-  "keyboard": {
-    "name": "Corne",
-    "keys": 42,
-    "layout": "split_3x6_3"
-  },
+  "description": "Oficina: mail, documentos y planillas, con formato, pegar sin formato, capturas e historial del portapapeles",
   "layers": [
     {
       "name": "Base",
       "keys": [
-        ["KC_GRV", "KC_1", "KC_2", "KC_3", "KC_4", "KC_5", "KC_6", "KC_7", "KC_8", "KC_9", "KC_0", "KC_BSPC"],
-        ["KC_TAB", "KC_Q", "KC_W", "KC_E", "KC_R", "KC_T", "KC_Y", "KC_U", "KC_I", "KC_O", "KC_P", "KC_LBRC"],
-        ["MO(1)", "KC_A", "KC_S", "KC_D", "KC_F", "KC_G", "KC_H", "KC_J", "KC_K", "KC_L", "KC_SCLN", "KC_RBRC"],
-        ["KC_LGUI", "TT(2)", "KC_SPC", "KC_ENT", "MO(2)", "KC_RALT"]
+        ["KC_TAB", "KC_Q", "KC_W", "KC_E", "KC_R", "KC_T",
+         "KC_Y", "KC_U", "KC_I", "KC_O", "KC_P", "KC_BSPC"],
+        ["KC_ESC", "KC_A", "KC_S", "KC_D", "KC_F", "KC_G",
+         "KC_H", "KC_J", "KC_K", "KC_L", "KC_SCLN", "KC_QUOT"],
+        ["KC_LSFT", "KC_Z", "KC_X", "KC_C", "KC_V", "KC_B",
+         "KC_N", "KC_M", "KC_COMM", "KC_DOT", "KC_SLSH", "KC_RSFT"],
+        ["KC_LCTL", "MO(1)", "KC_SPC",
+         "KC_ENT", "MO(2)", "KC_RALT"]
       ]
     },
     {
-      "name": "Docs",
+      "name": "Signos",
       "keys": [
-        ["KC_TILD", "KC_EXLM", "KC_AT", "KC_HASH", "KC_DLR", "KC_PERC", "KC_CIRC", "KC_AMPR", "KC_ASTR", "KC_LPRN", "KC_RPRN", "KC_BSPC"],
-        ["KC_TAB", "KC_HOME", "KC_UP", "KC_END", "KC_PGUP", "KC_BSLS", "KC_SLSH", "KC_MINS", "KC_EQL", "KC_LBRC", "KC_RBRC", "KC_SCLN"],
-        ["KC_ESC", "KC_LEFT", "KC_DOWN", "KC_RIGHT", "KC_PGDN", "KC_SPC", "KC_WH_L", "KC_WH_D", "KC_WH_U", "KC_WH_R", "KC_QUOT", "KC_DEL"],
-        ["KC_TRNS", "KC_TRNS", "KC_SPC", "KC_ENT", "KC_TRNS", "KC_TRNS"]
+        ["KC_TILD", "KC_EXLM", "KC_AT", "KC_HASH", "KC_DLR", "KC_PERC",
+         "KC_CIRC", "KC_AMPR", "KC_ASTR", "KC_LPRN", "KC_RPRN", "KC_BSPC"],
+        ["KC_GRV", "KC_LCBR", "KC_LPRN", "KC_RPRN", "KC_RCBR", "KC_TRNS",
+         "KC_MINS", "KC_EQL", "KC_UNDS", "KC_PLUS", "KC_PIPE", "KC_BSLS"],
+        ["KC_TRNS", "KC_LBRC", "KC_LABK", "KC_RABK", "KC_RBRC", "KC_TRNS",
+         "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS", "KC_TRNS"],
+        ["KC_TRNS", "KC_TRNS", "KC_TRNS",
+         "KC_TRNS", "MO(3)", "KC_TRNS"]
       ]
     },
     {
-      "name": "Mouse",
+      "name": "Nav-Num",
       "keys": [
-        ["KC_F1", "KC_F2", "KC_F3", "KC_F4", "KC_F5", "KC_F6", "KC_F7", "KC_F8", "KC_F9", "KC_F10", "KC_F11", "KC_F12"],
-        ["KC_TAB", "KC_ACL0", "KC_ACL1", "KC_ACL2", "KC_BTN1", "KC_BTN2", "KC_BTN3", "KC_BTN4", "KC_BTN5", "KC_WH_L", "KC_WH_R", "KC_BSPC"],
-        ["KC_ESC", "KC_LCTL", "KC_LSFT", "KC_LALT", "KC_LGUI", "KC_SPC", "KC_LEFT", "KC_DOWN", "KC_UP", "KC_RIGHT", "KC_ENT", "KC_DEL"],
-        ["KC_TRNS", "KC_TRNS", "KC_SPC", "KC_ENT", "KC_TRNS", "KC_TRNS"]
+        ["KC_TRNS", "KC_1", "KC_2", "KC_3", "KC_4", "KC_5",
+         "KC_6", "KC_7", "KC_8", "KC_9", "KC_0", "KC_BSPC"],
+        ["KC_TRNS", "KC_LGUI", "KC_LALT", "KC_LCTL", "KC_LSFT", "KC_TRNS",
+         "KC_LEFT", "KC_DOWN", "KC_UP", "KC_RGHT", "KC_DEL", "KC_INS"],
+        ["KC_TRNS", "LCTL(KC_Z)", "LCTL(KC_X)", "LCTL(KC_C)", "LCTL(KC_V)", "LCTL(KC_Y)",
+         "KC_HOME", "KC_PGDN", "KC_PGUP", "KC_END", "KC_PSCR", "KC_TRNS"],
+        ["KC_TRNS", "MO(3)", "KC_TRNS",
+         "KC_TRNS", "KC_TRNS", "KC_TRNS"]
+      ]
+    },
+    {
+      "name": "Office",
+      "keys": [
+        ["LCTL(KC_S)", "LCTL(KC_F)", "LCTL(KC_H)", "LCTL(KC_K)", "LCTL(KC_P)", "LCTL(KC_A)",
+         "KC_VOLU", "KC_F7", "KC_F8", "KC_F9", "KC_F10", "KC_MNXT"],
+        ["KC_TRNS", "LCTL(KC_B)", "LCTL(KC_I)", "LCTL(KC_U)", "LSFT(LCTL(KC_V))", "LCTL(KC_ENT)",
+         "KC_VOLD", "KC_F4", "KC_F5", "KC_F6", "KC_F11", "KC_MPLY"],
+        ["KC_TRNS", "LGUI(KC_V)", "LGUI(LSFT(KC_S))", "LGUI(KC_E)", "LGUI(KC_D)", "LGUI(KC_L)",
+         "KC_MUTE", "KC_F1", "KC_F2", "KC_F3", "KC_F12", "KC_MPRV"],
+        ["KC_TRNS", "KC_TRNS", "KC_TRNS",
+         "KC_TRNS", "KC_TRNS", "KC_TRNS"]
       ]
     }
-  ],
-  "config": {
-    "tappingTerm": 200,
-    "permissiveHold": true
-  }
+  ]
 }

@@ -143,6 +143,18 @@ describe('composeKeymaps', () => {
     ]);
   });
 
+  it('does not put the selector over a key that opens one of a mode\'s layers', () => {
+    const modeC: Keymap = { name: 'c', layers: [makeLayer('Base', 'KC_C', { 36: 'MO(1)' }), makeLayer('Role', 'KC_TRNS')] };
+    const { keymap, selectorLayerIndex } = composeKeymaps('combo', [
+      { label: 'a', keymap: modeA },
+      { label: 'c', keymap: modeC },
+    ]);
+
+    expect(getFlatKey(keymap.layers[2], 36)).toBe('MO(3)');
+    expect(getFlatKey(keymap.layers[0], 41)).toBe(`MO(${selectorLayerIndex})`);
+    expect(getFlatKey(keymap.layers[2], 41)).toBe(`MO(${selectorLayerIndex})`);
+  });
+
   it('respects liveSwitch: false', () => {
     const { keymap } = composeKeymaps('combo', [{ label: 'a', keymap: modeA }], { liveSwitch: false });
     expect(keymap.config?.liveSwitch).toEqual({ enabled: false });

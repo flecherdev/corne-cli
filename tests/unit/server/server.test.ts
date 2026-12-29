@@ -103,7 +103,7 @@ describe('local API', () => {
       created.body.layers[0].keys[0][0] = 'KC_ESC';
       expect((await call('PUT', '/api/profiles/mio', created.body)).status).toBe(200);
       expect((await call('GET', '/api/profiles/mio')).body.layers[0].keys[0][0]).toBe('KC_ESC');
-      expect((await call('GET', '/api/profiles')).body).toEqual([expect.objectContaining({ name: 'mio', layers: 3 })]);
+      expect((await call('GET', '/api/profiles')).body).toEqual([expect.objectContaining({ name: 'mio', layers: 4 })]);
 
       expect((await call('DELETE', '/api/profiles/mio')).status).toBe(204);
       expect((await call('GET', '/api/profiles/mio')).status).toBe(404);

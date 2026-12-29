@@ -129,6 +129,9 @@ export class KeymapGenerator {
     if (this.usesMouseKeys(keymap)) {
       lines.push('MOUSEKEY_ENABLE = yes');
     }
+    if (this.allKeycodes(keymap).some((code) => findKeycode(code)?.code === 'CW_TOGG')) {
+      lines.push('CAPS_WORD_ENABLE = yes');
+    }
     if (this.oledUses(keymap, 'status')) {
       lines.push('WPM_ENABLE = yes');
     }
@@ -167,11 +170,13 @@ export class KeymapGenerator {
    * rolls with QMK's defaults.
    */
   getConfigH(keymap: Keymap): string | null {
-    const { tappingTerm, permissiveHold, via, oledConfig } = keymap.config || {};
+    const { tappingTerm, permissiveHold, chordalHold, flowTapTerm, via, oledConfig } = keymap.config || {};
     const defines: string[] = [];
 
     if (tappingTerm !== undefined) defines.push(`#define TAPPING_TERM ${tappingTerm}`);
     if (permissiveHold) defines.push('#define PERMISSIVE_HOLD');
+    if (chordalHold) defines.push('#define CHORDAL_HOLD');
+    if (flowTapTerm) defines.push(`#define FLOW_TAP_TERM ${flowTapTerm}`);
     if (via?.enabled && keymap.layers.length > DEFAULT_DYNAMIC_LAYERS) {
       defines.push(`#define DYNAMIC_KEYMAP_LAYER_COUNT ${keymap.layers.length}`);
     }

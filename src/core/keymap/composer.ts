@@ -21,10 +21,21 @@ export interface ComposeOptions {
   liveSwitch?: boolean;
 }
 
-const DEFAULT_SELECTOR_KEY_POS = 36;
+/** Outer thumbs first, then the right pinky corner. */
+const SELECTOR_KEY_CANDIDATES = [36, 41, 35];
 const LAYER_KEY_RE = /^(MO|TT|TG|TO|OSL)\((\d+)\)$/i;
 const LAYER_TAP_RE = /^LT\((\d+),\s*(KC_[A-Za-z0-9_]+)\)$/i;
 const MACRO_REF_RE = /^MACRO\(([A-Za-z0-9_]+)\)$/;
+
+/** First candidate that does not already open one of a mode's own layers. */
+function defaultSelectorKeyPos(sources: ComposeModeSource[]): number {
+  const opensLayer = (pos: number): boolean =>
+    sources.some(({ keymap }) => {
+      const code = (keymap.layers[0] && getFlatKey(keymap.layers[0], pos)) ?? '';
+      return LAYER_KEY_RE.test(code) || LAYER_TAP_RE.test(code);
+    });
+  return SELECTOR_KEY_CANDIDATES.find((pos) => !opensLayer(pos)) ?? SELECTOR_KEY_CANDIDATES[0];
+}
 
 function remapKeycode(code: string, offset: number, macroIdMap: Map<string, string>): string {
   const layerMatch = LAYER_KEY_RE.exec(code);
@@ -83,7 +94,7 @@ export function composeKeymaps(name: string, sources: ComposeModeSource[], optio
     throw new Error('composeKeymaps requires at least one mode');
   }
 
-  const selectorKeyPos = options.selectorKeyPos ?? DEFAULT_SELECTOR_KEY_POS;
+  const selectorKeyPos = options.selectorKeyPos ?? defaultSelectorKeyPos(sources);
   const liveSwitch = options.liveSwitch ?? true;
 
   const mergedLayers: Layer[] = [];

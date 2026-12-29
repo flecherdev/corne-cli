@@ -60,6 +60,8 @@ export interface KeymapConfig {
   tapDanceTimeout?: number;
   permissiveHold?: boolean;
   tappingTerm?: number;
+  chordalHold?: boolean;   // a tap-hold key only acts as hold with a key of the other hand
+  flowTapTerm?: number;    // ms since the previous key within which tap-hold keys always tap
   rgbConfig?: RGBConfig;
   oledConfig?: OLEDConfig;
   layoutMacro?: string;  // e.g., LAYOUT_split_3x6_3, LAYOUT_ortholinear_4x12, etc.

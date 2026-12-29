@@ -87,16 +87,6 @@ el pequeño delay del tap-hold se nota. El template `dev` la deja como tecla pla
 
 ## Templates disponibles
 
-| Template | Pensado para |
-|---|---|
-| `qwerty` | QWERTY completo, capas de números/símbolos y navegación |
-| `colemak` | Colemak con capas LOWER/RAISE/ADJUST |
-| `minimal` | Punto de partida de una sola capa |
-| `dev` | Código y prosa rápidos: home row mods (Ctrl/Alt/Gui/Shift en A/S/D/F y J/K/L/;), Esc dedicado para Vim, símbolos + flechas estilo hjkl, F-keys para VS Code |
-| `fullstack` | VS Code (paleta, multi-cursor, panel de git), devtools del navegador, y **macros de git** (`git status`, `git add -A`, `git commit -m "`, etc.) |
-| `designer` | Photoshop/Illustrator: selección de herramientas (V/M/L/W/C/B/E/G/T/P/Z), transformar, capas |
-| `pixel-art` | Aseprite: herramientas de dibujo, animación (frames, onion skin), flip |
-| `gamer` | WASD, cambio rápido de perfil |
-| `audio` / `office` / `student` | Ver `templates/*.json` |
+Ver [TEMPLATES.md](TEMPLATES.md): qué trae cada uno y cómo son las capas compartidas.
 
 Ver [AGENTS.md](../../AGENTS.md) para el detalle de comandos de instalación/flasheo y troubleshooting de hardware.

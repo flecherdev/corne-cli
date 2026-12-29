@@ -17,18 +17,18 @@ corne keymap install daily --rp2040
 La salida del comando `compose` te dice en qué capas quedó cada modo y qué tecla se sobreescribió:
 
 ```
-✓ daily: 3 modos combinados en 10 capas
-  1. fullstack (capas 0-2) → hold + 1 para activar
-  2. designer (capas 3-5) → hold + 2 para activar
-  3. pixel-art (capas 6-8) → hold + 3 para activar
-  Selector de modos: capa 9
-  ⚠ fullstack (capa 0): posición 36 pasó de "KC_LCTL" a activar el selector
+✓ daily: 3 modos combinados en 13 capas
+  1. fullstack (capas 0-3) → hold + 1 para activar
+  2. designer (capas 4-7) → hold + 2 para activar
+  3. pixel-art (capas 8-11) → hold + 3 para activar
+  Selector de modos: capa 12
+  ⚠ fullstack (capa 0): posición 41 pasó de "KC_RALT" a activar el selector
   ...
 ```
 
 ## Cómo se cambia de modo desde el teclado
 
-Cada modo pierde **una sola tecla** de su capa Base (por defecto la esquina izquierda del thumb cluster, posición 36 — normalmente Ctrl o Esc) para convertirse en el acceso al selector. Para cambiar de modo:
+Cada modo pierde **una sola tecla** de su capa Base (por defecto la primera de las posiciones 36, 41 y 35 que no abra una capa en ningún modo) para convertirse en el acceso al selector. Para cambiar de modo:
 
 1. Mantené presionada esa tecla (en la capa Base del modo activo).
 2. Tocá el número correspondiente al modo que querés (1, 2, 3...) — el orden es el mismo que pusiste en `--modes`.
@@ -59,10 +59,10 @@ corne keymap compose daily --modes fullstack,pixel-art --no-live-switch
 
 ## Elegir otra tecla para el selector
 
-Si la posición 36 es importante en tus modos, se puede elegir otra:
+Si la posición elegida es importante en tus modos, se puede usar otra:
 
 ```bash
-corne keymap compose daily --modes fullstack,pixel-art --key-pos 41
+corne keymap compose daily --modes fullstack,pixel-art --key-pos 35
 ```
 
 Usá `corne keymap preview <modo> --layer 0` antes de componer para ver qué hay en cada posición y elegir una que te moleste menos perder.
