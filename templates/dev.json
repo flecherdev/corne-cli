@@ -2,6 +2,7 @@
   "name": "dev",
   "description": "Programar en terminal y Vim/Neovim: modificadores en la fila central, Esc directo y Caps Word para CONSTANTES",
   "config": {
+    "spanishAltGr": true,
     "tappingTerm": 200,
     "permissiveHold": true,
     "chordalHold": true,

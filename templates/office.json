@@ -1,6 +1,7 @@
 {
   "name": "office",
   "description": "Oficina: mail, documentos y planillas, con formato, pegar sin formato, capturas e historial del portapapeles",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

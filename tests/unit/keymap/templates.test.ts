@@ -85,7 +85,7 @@ const SYMBOLS = 'EXLM AT HASH DLR PERC CIRC AMPR ASTR LPRN RPRN MINS UNDS EQL PL
   .split(' ')
   .map((c) => `KC_${c}`);
 const EDITING = 'BSPC DEL ENT SPC TAB ESC LEFT DOWN UP RGHT HOME END PGUP PGDN'.split(' ').map((c) => `KC_${c}`);
-// RALT is AltGr: accents and the letter ñ on US International.
+// RALT is AltGr, which writes ñ and accents when the profile sets spanishAltGr.
 const MODIFIERS = ['KC_LSFT', 'KC_LCTL', 'KC_LALT', 'KC_LGUI', 'KC_RALT'];
 
 describe.each(TEMPLATE_NAMES)('template %s', (name) => {
@@ -118,6 +118,11 @@ describe.each(TEMPLATE_NAMES)('template %s', (name) => {
   it('has the everyday keys on Base', () => {
     const base = keymap.layers[0].keys.flat();
     expect(base).toEqual(expect.arrayContaining(['KC_BSPC', 'KC_ENT', 'KC_SPC', 'KC_TAB', 'KC_ESC', 'KC_LSFT']));
+  });
+
+  it('writes ñ and accents with AltGr', () => {
+    expect(keymap.config?.spanishAltGr).toBe(true);
+    expect(keymap.layers[0].keys.flat()).toContain('KC_RALT');
   });
 
   it('has no layer that cannot be reached', () => {

@@ -1,6 +1,7 @@
 {
   "name": "pixel-art",
   "description": "Aseprite con una mano en el mouse o la tableta: herramientas, cuadros, capas y papel cebolla en la mitad izquierda",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

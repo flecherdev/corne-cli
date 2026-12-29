@@ -1,6 +1,7 @@
 {
   "name": "qwerty",
   "description": "QWERTY para todos los días: signos, números, flechas y F1-F12 sin mover las manos",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

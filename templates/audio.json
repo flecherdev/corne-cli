@@ -1,6 +1,7 @@
 {
   "name": "audio",
   "description": "Ableton Live con una mano en el mouse: grabar, duplicar, cortar, consolidar, loop y pistas en la mitad izquierda",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

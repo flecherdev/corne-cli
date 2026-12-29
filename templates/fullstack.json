@@ -1,6 +1,7 @@
 {
   "name": "fullstack",
   "description": "Full-stack con VS Code: signos de código, atajos del editor, chat de IA, F1-F12 para depurar y macros de git",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

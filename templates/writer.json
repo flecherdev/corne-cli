@@ -1,6 +1,7 @@
 {
   "name": "writer",
   "description": "Escribir textos largos: mover, seleccionar y borrar por palabra, formato y títulos (Word y Google Docs)",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

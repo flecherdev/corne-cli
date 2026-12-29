@@ -1,6 +1,7 @@
 {
   "name": "designer",
   "description": "Diseño con una mano en el mouse: herramientas y atajos que comparten Figma y Photoshop, en la mitad izquierda",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

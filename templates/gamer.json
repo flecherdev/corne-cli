@@ -1,6 +1,7 @@
 {
   "name": "gamer",
   "description": "Juegos: capa que baja WASD una fila para tener los números arriba, sin capas en el pulgar. Se prende y apaga con Nav-Num + /",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

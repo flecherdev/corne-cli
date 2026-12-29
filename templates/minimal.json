@@ -1,6 +1,7 @@
 {
   "name": "minimal",
   "description": "Punto de partida: dos capas con lo indispensable para escribir y navegar",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",

@@ -1,6 +1,7 @@
 {
   "name": "colemak",
   "description": "Igual que qwerty pero con las letras en Colemak",
+  "config": { "spanishAltGr": true },
   "layers": [
     {
       "name": "Base",
