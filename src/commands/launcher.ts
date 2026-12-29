@@ -1,13 +1,10 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import path from 'path';
-import { isQmkCliAvailable } from '../core/firmware';
+import { isQmkCliAvailable, qmkBinary } from '../core/firmware';
 import { assertLauncherSupported, installLauncher, readLauncherConfig, removeLauncher } from '../core/launcher';
 import { DEFAULT_PORT } from '../server';
 import { collectOrigin, serveCommand } from './serve';
-
-/** Read by the server or by QMK MSYS itself. */
-const QMK_VARIABLES = ['PATH', 'QMK_HOME', 'QMK_BIN', 'MSYSTEM'];
 
 interface InstallOptions {
   origin: string[];
@@ -19,25 +16,26 @@ function fail(error: unknown): void {
   process.exitCode = 1;
 }
 
-/** Empty when `qmk` does not work here, so a useless PATH is not kept. */
-async function qmkEnvironment(): Promise<Record<string, string>> {
-  if (!(await isQmkCliAvailable())) return {};
-  return Object.fromEntries(QMK_VARIABLES.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])));
+/** Kept because the web page opens the server without this terminal's variables. */
+function qmkLocation(): Record<string, string> {
+  const { QMK_HOME } = process.env;
+  return { QMK_BIN: qmkBinary(), ...(QMK_HOME ? { QMK_HOME } : {}) };
 }
 
 async function installCommand(options: InstallOptions): Promise<void> {
   try {
     assertLauncherSupported();
     const directory = process.cwd();
-    const env = await qmkEnvironment();
+    const canCompile = await isQmkCliAvailable();
+    const env = canCompile ? qmkLocation() : {};
     await installLauncher({ directory, origins: options.origin, env }, options.atLogin === true);
 
     console.log(chalk.green('✓ corne-web can now open corne-cli'));
     if (options.atLogin) console.log(chalk.green('✓ It will also start when you log in to Windows'));
     console.log(chalk.gray(`  Profiles: ${path.join(directory, 'profiles')}`));
-    if (!env.PATH) {
+    if (!canCompile) {
       console.log(chalk.yellow('  qmk was not found, so it will not compile firmware.'));
-      console.log(chalk.yellow('  To fix it, run this again from the QMK MSYS terminal.'));
+      console.log(chalk.yellow('  Install QMK MSYS and run this again.'));
     }
   } catch (error) {
     fail(error);
@@ -58,9 +56,7 @@ async function runCommand(version: string): Promise<void> {
     const config = await readLauncherConfig();
     if (!config) throw new Error('The launcher is not installed. Run `corne launcher install`.');
 
-    const { PATH: qmkPath, ...env } = config.env;
-    Object.assign(process.env, env);
-    if (qmkPath) process.env.PATH = [qmkPath, process.env.PATH].join(path.delimiter);
+    Object.assign(process.env, config.env);
     process.chdir(config.directory);
     if (await isAlreadyRunning()) return console.log('corne-cli is already running');
     await serveCommand(version, { port: DEFAULT_PORT, origin: config.origins });

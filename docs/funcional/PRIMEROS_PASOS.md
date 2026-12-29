@@ -9,7 +9,7 @@ npm install -g corne-cli
 corne --version
 ```
 
-`corne` y `corne-cli` son el mismo comando. Para compilar firmware hace falta además [QMK](https://docs.qmk.fm/newbs_getting_started) con `qmk setup` ya corrido. En Windows eso es **QMK MSYS**, y los comandos que compilan se corren desde su terminal.
+`corne` y `corne-cli` son el mismo comando. Para compilar firmware hace falta además [QMK](https://docs.qmk.fm/newbs_getting_started) con `qmk setup` ya corrido. En Windows eso es **QMK MSYS**. corne-cli lo encuentra solo si está en `C:\QMK_MSYS`; si no, definí `QMK_BIN` con la ruta a su `qmk.exe`.
 
 ## 2. Elegir una carpeta para los perfiles
 
@@ -36,7 +36,7 @@ corne launcher install              # la web lo abre con el botón «Abrir corne
 corne launcher install --at-login   # además arranca solo con Windows, minimizado
 ```
 
-Hacelo desde la terminal de QMK MSYS si también querés compilar firmware desde la web. `corne launcher remove` lo deshace.
+`corne launcher remove` lo deshace.
 
 La web también funciona sin internet, con una copia propia (`corne serve --web corne-web/dist`), o publicada en otra máquina de tu red. En ese caso hay que permitir su dirección:
 
@@ -83,6 +83,6 @@ Instalar un firmware nuevo reemplaza las teclas que hayas cambiado en vivo por l
 - **La web dice que falta abrir corne-cli**: `corne serve` tiene que estar corriendo en la misma PC que el navegador. Si la web está en otra máquina, falta `--origin` con su dirección exacta, puerto incluido, o el navegador bloqueó el acceso a la red local.
 - **`Port 4242 is in use`**: ya hay otro `corne serve` abierto. Usá ese o cerralo.
 - **No detecta el teclado**: conectá por USB la mitad principal. Para cambios en vivo el firmware tiene que tener VIA. Cerrá la app de VIA si está abierta.
-- **No se encontró el comando qmk**: en Windows, abrí `corne` desde la terminal de QMK MSYS, o definí `QMK_BIN` con la ruta a `qmk.exe` y `QMK_HOME` con la de `qmk_firmware`.
+- **No se encontró el comando qmk**: en Windows, instalá QMK MSYS. Si no está en `C:\QMK_MSYS`, definí `QMK_BIN` con la ruta a su `qmk.exe`. Si `qmk_firmware` no está en tu carpeta de usuario, definí `QMK_HOME`.
 - **AltGr + N no escribe ñ**: falta reinstalar el firmware con `spanishAltGr`. Ver [Ñ y acentos](TEMPLATES.md#ñ-y-acentos).
 - **Salen signos cambiados**: el sistema no está en distribución de Estados Unidos.

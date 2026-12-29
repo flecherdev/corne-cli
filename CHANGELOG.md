@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `corne launcher install` (Windows): lets corne-web open `corne serve` with a button, and
   `--at-login` starts it with Windows. `corne launcher remove` undoes it.
+- On Windows, QMK MSYS is found by itself: firmware now compiles from any terminal, not only
+  from its own.
 - The public web UI at https://flecherdev.github.io/corne-web/ works with a plain `corne serve`.
 - `config.spanishAltGr`: AltGr + N writes ñ, AltGr + vowel writes accents, plus ¿ ¡ ü ° « » €,
   on Windows with a plain US layout and no dead keys. On in every template.

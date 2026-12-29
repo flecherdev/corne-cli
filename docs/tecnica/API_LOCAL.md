@@ -53,7 +53,7 @@ De fábrica acepta `https://flecherdev.github.io` (la corne-web pública) y el s
 
 Una página no puede ejecutar programas, así que `corne launcher install` registra el protocolo `corne://` en `HKCU\Software\Classes\corne` (solo Windows, sin permisos de administrador). `--at-login` suma una entrada en `HKCU\...\CurrentVersion\Run`.
 
-Cualquier web puede abrir ese enlace. Por eso el comando registrado es fijo y no recibe nada de la dirección: la carpeta, los orígenes y las variables de QMK salen de `~/.corne/launcher.json`, que se escribe al instalarlo. Lo peor que puede hacer una página ajena es abrir el servidor, que igual la rechaza por su origen.
+Cualquier web puede abrir ese enlace. Por eso el comando registrado es fijo y no recibe nada de la dirección: la carpeta, los orígenes y la ubicación de QMK salen de `~/.corne/launcher.json`, que se escribe al instalarlo. Lo peor que puede hacer una página ajena es abrir el servidor, que igual la rechaza por su origen.
 
 Guarda la ruta de `node.exe` y del CLI: si cambiás de versión de Node con nvm, hay que correr `install` otra vez.
 
