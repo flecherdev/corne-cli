@@ -18,11 +18,14 @@ Profiles are saved in `profiles/` inside the directory where you run the command
 ## Web UI
 
 [corne-web](https://github.com/flecherdev/corne-web) edits keys, macros, combos and OLED in
-the browser. Build it once (`npm install && npm run build` in its folder) and open it with:
+the browser. Run this and open <https://flecherdev.github.io/corne-web/>:
 
 ```bash
-corne-cli serve --web ../corne-web/dist   # then open http://127.0.0.1:4242
+corne-cli serve
 ```
+
+On Windows, `corne-cli launcher install` (once, from your profiles folder) lets the page
+start it with a button.
 
 With VIA firmware on the keyboard, key changes apply instantly.
 

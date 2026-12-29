@@ -47,6 +47,16 @@ Los errores tienen siempre la forma `{ "error": { "code", "message", "details"? 
 
 La API puede flashear firmware, y cualquier web abierta en el navegador puede pegarle a `localhost`. Por eso escucha solo en `127.0.0.1`, exige que `Host` sea local (DNS rebinding), rechaza todo `Origin` que no esté permitido y solo acepta cuerpos `application/json`. No tiene usuarios ni token: otro programa de la misma PC sí puede usarla.
 
+De fábrica acepta `https://flecherdev.github.io` (la corne-web pública) y el servidor de desarrollo de Astro. El origen es el dominio entero: cualquier otra página publicada ahí también entraría.
+
+## Abrirla desde la web (`corne launcher`)
+
+Una página no puede ejecutar programas, así que `corne launcher install` registra el protocolo `corne://` en `HKCU\Software\Classes\corne` (solo Windows, sin permisos de administrador). `--at-login` suma una entrada en `HKCU\...\CurrentVersion\Run`.
+
+Cualquier web puede abrir ese enlace. Por eso el comando registrado es fijo y no recibe nada de la dirección: la carpeta, los orígenes y las variables de QMK salen de `~/.corne/launcher.json`, que se escribe al instalarlo. Lo peor que puede hacer una página ajena es abrir el servidor, que igual la rechaza por su origen.
+
+Guarda la ruta de `node.exe` y del CLI: si cambiás de versión de Node con nvm, hay que correr `install` otra vez.
+
 ## Edición en vivo (protocolo VIA)
 
 `src/core/keyboard/via.ts` habla el protocolo de `quantum/via.c` por Raw HID (reportes de 32 bytes, usage page `0xFF60`, usage `0x61`).

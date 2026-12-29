@@ -23,18 +23,26 @@ mkdir mi-corne && cd mi-corne
 
 ### Con la web
 
-La interfaz está en [corne-web](https://github.com/flecherdev/corne-web). Compilala una vez y abrila con `serve`:
-
 ```bash
-git clone https://github.com/flecherdev/corne-web.git
-cd corne-web && npm install && npm run build && cd ..
-corne serve --web corne-web/dist
+corne serve
 ```
 
-Entrá a http://127.0.0.1:4242. Si ya la tenés publicada en otra máquina, por ejemplo una Raspberry Pi, corré esto en la PC del teclado y abrí esa dirección:
+Con eso abierto, entrá a **https://flecherdev.github.io/corne-web/**. La página es pública, pero le habla solo al corne-cli de tu PC. Si el navegador pide permiso para acceder a la red local o a aplicaciones de este dispositivo, aceptalo. Usá Chrome o Edge: Safari suele bloquear esa conexión.
+
+**En Windows, para no abrir la terminal cada vez**, corré esto una sola vez desde la carpeta de tus perfiles:
+
+```bash
+corne launcher install              # la web lo abre con el botón «Abrir corne-cli»
+corne launcher install --at-login   # además arranca solo con Windows, minimizado
+```
+
+Hacelo desde la terminal de QMK MSYS si también querés compilar firmware desde la web. `corne launcher remove` lo deshace.
+
+La web también funciona sin internet, con una copia propia (`corne serve --web corne-web/dist`), o publicada en otra máquina de tu red. En ese caso hay que permitir su dirección:
 
 ```bash
 corne serve --origin http://192.168.1.10:8092
+corne launcher install --origin http://192.168.1.10:8092
 ```
 
 ### Con la terminal
